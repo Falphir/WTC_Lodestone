@@ -17,7 +17,8 @@ public record LodestoneProperties(List<Admin> admins, String jwtSecret, PufferPa
         }
     }
 
-    public record Admin(String username, String password) {}
+    /** {@code role} is the name of the role a new account gets; left out, Owner. */
+    public record Admin(String username, String password, String role) {}
 
     /**
      * Where the hub reaches PufferPanel, and the OAuth2 client it signs in as (created in the panel

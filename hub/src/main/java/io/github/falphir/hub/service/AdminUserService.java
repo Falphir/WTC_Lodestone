@@ -3,6 +3,7 @@ package io.github.falphir.hub.service;
 import java.util.List;
 
 import io.github.falphir.hub.entity.AdminUser;
+import io.github.falphir.hub.repository.AdminRoleRepository;
 import io.github.falphir.hub.repository.AdminUserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -15,13 +16,15 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminUserService {
 
     private final AdminUserRepository repository;
+    private final AdminRoleRepository roles;
     private final PasswordEncoder encoder;
     private final ApplicationEventPublisher events;
     private final AuditLog audit;
 
-    public AdminUserService(AdminUserRepository repository, PasswordEncoder encoder, ApplicationEventPublisher events,
-            AuditLog audit) {
+    public AdminUserService(AdminUserRepository repository, AdminRoleRepository roles, PasswordEncoder encoder,
+            ApplicationEventPublisher events, AuditLog audit) {
         this.audit = audit;
+        this.roles = roles;
         this.repository = repository;
         this.encoder = encoder;
         this.events = events;
@@ -32,7 +35,9 @@ public class AdminUserService {
         if (repository.existsByUsername(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Admin '" + username + "' already exists");
         }
-        AdminUser admin = repository.save(new AdminUser(username, encoder.encode(password)));
+        AdminUser admin = new AdminUser(username, encoder.encode(password));
+        admin.setRoles(List.of(roles.findByOwnerTrue()));
+        repository.save(admin);
         audit.record("admin.create", username, null);
         events.publishEvent(HubEvent.admins());
         return admin;
@@ -41,6 +46,25 @@ public class AdminUserService {
     @Transactional(readOnly = true)
     public List<AdminUser> list() {
         return repository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public AdminUser get(String username) {
+        return byUsername(username);
+    }
+
+    /** An admin changing their own password, which needs no permission. */
+    @Transactional
+    public void changePassword(String username, String newPassword) {
+        AdminUser admin = byUsername(username);
+        admin.changePassword(encoder.encode(newPassword));
+        audit.record("admin.edit", username, "password changed");
+        events.publishEvent(HubEvent.admins());
+    }
+
+    private AdminUser byUsername(String username) {
+        return repository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown admin"));
     }
 
     /** Updates an admin's password and/or enabled state. Either argument may be null to leave it unchanged. */

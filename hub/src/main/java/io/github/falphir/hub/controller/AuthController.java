@@ -2,11 +2,9 @@ package io.github.falphir.hub.controller;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -27,7 +25,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "Auth", description = "Dashboard sign-in")
 public class AuthController {
 
-    /** Disabling or deleting an admin only locks them out once their current token expires. */
+    /** A token only says who it is: the account is read on every request, so disabling it takes effect at once. */
     private static final Duration TOKEN_LIFETIME = Duration.ofHours(8);
 
     private final JwtEncoder encoder;
@@ -47,17 +45,11 @@ public class AuthController {
         }
         Instant now = Instant.now();
         Instant expiresAt = now.plus(TOKEN_LIFETIME);
-        List<String> roles = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .filter(a -> a.startsWith("ROLE_"))
-                .map(a -> a.substring("ROLE_".length()))
-                .toList();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("wtc-lodestone-hub")
                 .subject(authentication.getName())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
-                .claim("roles", roles)
                 .build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
