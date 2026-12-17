@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import './App.css'
 import { getToken, setSignedOutHandler } from './api'
-import { BrandLogo, EmptyState, ErrorNote, Icon, SidebarNav, Skeleton } from './components'
-import { useApi, useLiveStatus, useRoute, useTheme } from './hooks'
+import { BrandLogo, EmptyState, ErrorNote, Icon, PasswordDialog, SidebarNav, Skeleton } from './components'
+import { MeContext, useApi, useLiveStatus, useRoute, useTheme } from './hooks'
 import { PAGES } from './nav'
 import { notify, useNotification } from './notify'
 import SignIn from './pages/SignIn'
@@ -47,6 +47,7 @@ function Shell({ theme, setTheme }) {
   // a change to the account or its roles shows here without signing in again
   const { data: me, error } = useApi('/api/admin/me', { topics: ['admins'], refreshMs: 60_000 })
   const [menuOpen, setMenuOpen] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
   const route = useRoute()
   const live = useLiveStatus()
   const drawer = useRef(null)
@@ -88,6 +89,11 @@ function Shell({ theme, setTheme }) {
     if (!menuOpen && dialog.open) dialog.close()
   }, [menuOpen])
 
+  function changePassword() {
+    setMenuOpen(false)
+    setChangingPassword(true)
+  }
+
   let page
   if (!me) page = error ? <ErrorNote>{error}</ErrorNote> : <PageSkeleton />
   else if (pages.length === 0)
@@ -106,7 +112,7 @@ function Shell({ theme, setTheme }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <SidebarNav pages={pages} section={section} live={live} theme={theme} setTheme={setTheme} />
+        <SidebarNav pages={pages} section={section} live={live} theme={theme} setTheme={setTheme} onChangePassword={changePassword} />
       </aside>
 
       <header className="mobile-bar">
@@ -126,16 +132,36 @@ function Shell({ theme, setTheme }) {
           if (e.target === e.currentTarget) drawer.current.close()
         }}
       >
-        <SidebarNav pages={pages} section={section} live={live} theme={theme} setTheme={setTheme} onClose={() => setMenuOpen(false)} />
+        <SidebarNav
+          pages={pages}
+          section={section}
+          live={live}
+          theme={theme}
+          setTheme={setTheme}
+          onChangePassword={changePassword}
+          onClose={() => setMenuOpen(false)}
+        />
       </dialog>
 
-      <p className="notification" role="status">
-        {notification}
+      <p className="notification" role="status" data-tone={notification.tone}>
+        {notification.text}
       </p>
 
       <main className="main">
-        <Suspense fallback={<PageSkeleton />}>{page}</Suspense>
+        <MeContext value={me}>
+          <Suspense fallback={<PageSkeleton />}>{page}</Suspense>
+        </MeContext>
       </main>
+
+      {changingPassword && (
+        <PasswordDialog
+          onClose={() => setChangingPassword(false)}
+          onSaved={(text) => {
+            setChangingPassword(false)
+            notify(text, 'good')
+          }}
+        />
+      )}
     </div>
   )
 }

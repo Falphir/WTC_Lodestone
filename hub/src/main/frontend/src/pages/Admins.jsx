@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react'
-import { api, currentAdmin } from '../api'
-import { AccessDialog, Badge, Dialog, ErrorNote, Field, Icon, Note, PageHead, Panel, RolesPanel } from '../components'
+import { api } from '../api'
+import { AccessDialog, Badge, ErrorNote, Field, Icon, Note, PageHead, Panel, PasswordDialog, RolesPanel } from '../components'
 import { formatDate, plural } from '../format'
-import { useAction, useApi } from '../hooks'
+import { useAction, useApi, useMe } from '../hooks'
 
 export default function Admins() {
   const { data: admins, error: loadError, reload: reloadAdmins } = useApi('/api/admin/users', { topics: ['admins'] })
   const { data: roles, error: rolesError, reload: reloadRoles } = useApi('/api/admin/roles', { topics: ['admins'] })
   const { data: permissions } = useApi('/api/admin/roles/permissions')
-  const { data: self } = useApi('/api/admin/me', { topics: ['admins'] })
+  const self = useMe()
   // a role change shows in the accounts that have it, and the other way round
   const reload = useCallback(() => {
     reloadAdmins()
@@ -19,8 +19,8 @@ export default function Admins() {
   const [accessFor, setAccessFor] = useState(null)
   const [saved, setSaved] = useState(null)
   const { run, busy, message, error } = useAction(reload)
-  const me = currentAdmin()
-  const ready = admins && roles && permissions && self
+  const me = self.username
+  const ready = admins && roles && permissions
 
   function toggle(admin) {
     const verb = admin.enabled ? 'Disable' : 'Enable'
@@ -176,17 +176,12 @@ export default function Admins() {
 
       {passwordFor && (
         <PasswordDialog
-          admin={passwordFor}
-          isMe={passwordFor.username === me}
+          admin={passwordFor.username === me ? null : passwordFor}
           onClose={() => setPasswordFor(null)}
-          onSave={async (password) => {
-            const ok = await run(async () => {
-              await api(`/api/admin/users/${passwordFor.id}`, { method: 'PATCH', body: { password } })
-              return `Changed the password for ${passwordFor.username}.`
-            })
-            if (ok) setPasswordFor(null)
+          onSaved={(text) => {
+            setPasswordFor(null)
+            setSaved(text)
           }}
-          busy={busy}
         />
       )}
     </div>
@@ -268,34 +263,5 @@ function CreateForm({ roles, onCreate, onCancel, busy }) {
         </button>
       </div>
     </Panel>
-  )
-}
-
-function PasswordDialog({ admin, isMe, onSave, onClose, busy }) {
-  const [password, setPassword] = useState('')
-
-  return (
-    <Dialog onClose={onClose}>
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSave(password)
-        }}
-      >
-        <h2>{isMe ? 'Change your password' : `Change password for ${admin.username}`}</h2>
-        <Field label="New password" hint={`At least 8 characters.${isMe ? ' You stay signed in on this browser.' : ''}`}>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="new-password" required autoFocus />
-        </Field>
-        <div className="form-actions">
-          <button type="submit" className="button button-primary" disabled={busy}>
-            Change password
-          </button>
-          <button type="button" className="button" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </Dialog>
   )
 }

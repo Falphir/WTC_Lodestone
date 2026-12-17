@@ -11,7 +11,7 @@ const THEMES = [
 /** The sidebar's content -- rendered once as App's static desktop column, and again (with a close
  * button) inside its mobile nav drawer, since a <dialog> can't just be the same DOM node moved.
  * `pages` is only the ones the signed-in admin may open. */
-export function SidebarNav({ pages, section, live, theme, setTheme, onClose }) {
+export function SidebarNav({ pages, section, live, theme, setTheme, onChangePassword, onClose }) {
   const themeNow = THEMES.find((t) => t.value === theme) ?? THEMES[0]
   const nextTheme = THEMES[(THEMES.indexOf(themeNow) + 1) % THEMES.length]
   const themeLabel = `Theme: ${themeNow.label}. Switch to ${nextTheme.label.toLowerCase()}.`
@@ -49,7 +49,10 @@ export function SidebarNav({ pages, section, live, theme, setTheme, onClose }) {
       </p>
 
       <div className="sidebar-foot">
-        <span className="whoami">{currentAdmin()}</span>
+        <button type="button" className="whoami" onClick={onChangePassword} title="Change your password">
+          {currentAdmin()}
+          <span className="visually-hidden">, change your password</span>
+        </button>
         <button type="button" className="icon-button" onClick={() => setTheme(nextTheme.value)} title={themeLabel} aria-label={themeLabel}>
           <Icon name={themeNow.icon} />
         </button>

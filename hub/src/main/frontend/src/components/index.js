@@ -55,6 +55,7 @@ export { SyncPanel } from './server/SyncPanel'
 export { TokenNotice } from './server/TokenNotice'
 
 export { AccessDialog } from './admins/AccessDialog'
+export { PasswordDialog } from './admins/PasswordDialog'
 export { RolesPanel } from './admins/RolesPanel'
 
 export { ApplicationDetail } from './applications/ApplicationDetail'

@@ -3,19 +3,21 @@ import { useSyncExternalStore } from 'react'
 // One short message over whatever page is open, for something that isn't about that page's own
 // forms (those use Note/ErrorNote). A new message replaces the one showing.
 const SHOWN_MS = 5000
-let text = ''
+const NOTHING = { text: '', tone: 'error' }
+let current = NOTHING
 let timer = null
 const listeners = new Set()
 
 function set(next) {
-  text = next
+  current = next
   listeners.forEach((listener) => listener())
 }
 
-export function notify(message) {
+/** `tone` is 'error' or 'good'. */
+export function notify(text, tone = 'error') {
   clearTimeout(timer)
-  timer = setTimeout(() => set(''), SHOWN_MS)
-  set(message)
+  timer = setTimeout(() => set(NOTHING), SHOWN_MS)
+  set({ text, tone })
 }
 
 function subscribe(listener) {
@@ -24,5 +26,5 @@ function subscribe(listener) {
 }
 
 export function useNotification() {
-  return useSyncExternalStore(subscribe, () => text)
+  return useSyncExternalStore(subscribe, () => current)
 }

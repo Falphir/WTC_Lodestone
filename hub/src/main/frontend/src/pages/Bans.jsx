@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import { BanMessagePanel, BanTable, EmptyState, ErrorNote, Field, Icon, Note, PageHead, SyncPanel } from '../components'
 import { banSync, plural } from '../format'
-import { useAction, useApi } from '../hooks'
+import { useAction, useApi, useCan } from '../hooks'
 
 // Days, or null for permanent. The server lifts a ban itself once its expiry passes.
 const DURATIONS = [
@@ -14,7 +14,8 @@ const DURATIONS = [
 
 export default function Bans() {
   const { data: bans, error: loadError, reload } = useApi('/api/admin/bans', { topics: ['bans'] })
-  const { data: servers } = useApi('/api/admin/servers', { refreshMs: 60_000, topics: ['servers', 'bans'] })
+  const can = useCan()
+  const { data: servers } = useApi(can('servers.view') ? '/api/admin/servers' : null, { refreshMs: 60_000, topics: ['servers', 'bans'] })
   const [name, setName] = useState('')
   const [reason, setReason] = useState('')
   const [days, setDays] = useState('')

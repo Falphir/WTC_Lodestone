@@ -23,7 +23,7 @@ import {
   TokenNotice,
 } from '../components'
 import { statusOf } from '../format'
-import { useAction, useApi, useHubInfo } from '../hooks'
+import { useAction, useApi, useCan, useHubInfo } from '../hooks'
 
 // Laid out like PufferPanel's server page: power in the header, one section at a time, and the
 // sections in a bar along the bottom. A future Console tab slots in here.
@@ -34,7 +34,11 @@ const TABS = [
 ]
 
 export default function ServerDetail({ id, tab: tabFromRoute }) {
-  const tab = TABS.some((t) => t.id === tabFromRoute) ? tabFromRoute : 'stats'
+  const can = useCan()
+  const canEdit = can('servers.edit')
+  const canDelete = can('servers.delete')
+  const tabs = TABS.filter((t) => t.id !== 'manage' || canEdit || canDelete)
+  const tab = tabs.some((t) => t.id === tabFromRoute) ? tabFromRoute : 'stats'
   const info = useHubInfo()
   const { data: servers, error: serversError, reload: reloadServers } = useApi('/api/admin/servers', {
     refreshMs: 60_000,
@@ -146,16 +150,20 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
 
       {server && tab === 'details' && (
         <>
-          <div className="button-row">
-            <button type="button" className="button" disabled={editBusy} onClick={() => setPublished(!server.listing.published)}>
-              <Icon name={server.listing.published ? 'hide' : 'show'} />
-              {server.listing.published ? 'Unpublish' : 'Publish'}
-            </button>
-            <button type="button" className="button" disabled={editBusy} onClick={() => setEditing(true)}>
-              <Icon name="edit" />
-              Edit
-            </button>
-          </div>
+          {canEdit ? (
+            <div className="button-row">
+              <button type="button" className="button" disabled={editBusy} onClick={() => setPublished(!server.listing.published)}>
+                <Icon name={server.listing.published ? 'hide' : 'show'} />
+                {server.listing.published ? 'Unpublish' : 'Publish'}
+              </button>
+              <button type="button" className="button" disabled={editBusy} onClick={() => setEditing(true)}>
+                <Icon name="edit" />
+                Edit
+              </button>
+            </div>
+          ) : (
+            <p className="muted">You don't have permission to change these details.</p>
+          )}
           <ErrorNote>{!editing && editError}</ErrorNote>
           <section>
             <h2 className="section-label">Server details</h2>
@@ -176,34 +184,38 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
       {server && tab === 'manage' && (
         <section>
           <Panel>
-            <div className="manage-row">
-              <div>
-                <strong>Reset token</strong>
-                <small className="muted">A new token for the mod config. The old one stops working at once.</small>
+            {canEdit && (
+              <div className="manage-row">
+                <div>
+                  <strong>Reset token</strong>
+                  <small className="muted">A new token for the mod config. The old one stops working at once.</small>
+                </div>
+                <button type="button" className="button" disabled={busy || resetBusy} onClick={() => setConfirmingReset(true)}>
+                  <Icon name="key" />
+                  Reset token
+                </button>
               </div>
-              <button type="button" className="button" disabled={busy || resetBusy} onClick={() => setConfirmingReset(true)}>
-                <Icon name="key" />
-                Reset token
-              </button>
-            </div>
-            <div className="manage-row">
-              <div>
-                <strong>Remove server</strong>
-                <small className="muted">
-                  Deletes it and its history from the hub{server.pufferpanelId && ', and if you choose, its PufferPanel server too'}.
-                </small>
+            )}
+            {canDelete && (
+              <div className="manage-row">
+                <div>
+                  <strong>Remove server</strong>
+                  <small className="muted">
+                    Deletes it and its history from the hub{server.pufferpanelId && ', and if you choose, its PufferPanel server too'}.
+                  </small>
+                </div>
+                <button type="button" className="button button-danger" disabled={busy} onClick={() => setConfirmingRemove(true)}>
+                  <Icon name="trash" />
+                  Remove server
+                </button>
               </div>
-              <button type="button" className="button button-danger" disabled={busy} onClick={() => setConfirmingRemove(true)}>
-                <Icon name="trash" />
-                Remove server
-              </button>
-            </div>
+            )}
           </Panel>
           {newToken && <TokenNotice title={`New token for ${newToken.name}`} server={newToken} onDone={() => setNewToken(null)} />}
         </section>
       )}
 
-      {server && <ServerTabBar serverId={id} tabs={TABS} active={tab} />}
+      {server && <ServerTabBar serverId={id} tabs={tabs} active={tab} />}
 
       {confirmingRemove && server && (
         <ConfirmDialog
