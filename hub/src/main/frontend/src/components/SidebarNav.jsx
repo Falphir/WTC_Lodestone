@@ -19,7 +19,7 @@ export function SidebarNav({ pages, section, live, theme, setTheme, onChangePass
   return (
     <>
       <div className="sidebar-head">
-        <a href="#/" className="brand">
+        <a href="/" className="brand">
           <BrandLogo />
         </a>
         {onClose && (
@@ -33,7 +33,7 @@ export function SidebarNav({ pages, section, live, theme, setTheme, onChangePass
         {pages.map((item) => (
           <a
             key={item.label}
-            href={`#/${item.path}`}
+            href={`/${item.path}`}
             className="nav-link"
             aria-current={section === item.path ? 'page' : undefined}
           >

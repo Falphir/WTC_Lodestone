@@ -24,6 +24,7 @@ import {
 } from '../components'
 import { statusOf } from '../format'
 import { useAction, useApi, useCan, useHubInfo } from '../hooks'
+import { navigate } from '../navigate'
 
 // Laid out like PufferPanel's server page: power in the header, one section at a time, and the
 // sections in a bar along the bottom. A future Console tab slots in here.
@@ -60,7 +61,7 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
       await api(`/api/admin/servers/${encodeURIComponent(id)}${alsoPanel}`, { method: 'DELETE' })
       return null
     })
-    if (ok) window.location.hash = '#/servers'
+    if (ok) navigate('/servers')
   }
 
   async function resetToken() {
@@ -82,7 +83,7 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
   async function saveEdit(fields) {
     const ok = await runEdit(async () => {
       const updated = await api(`/api/admin/servers/${encodeURIComponent(id)}`, { method: 'PATCH', body: fields })
-      if (updated.id !== id) window.location.hash = `#/servers/${encodeURIComponent(updated.id)}/${tab}`
+      if (updated.id !== id) navigate(`/servers/${encodeURIComponent(updated.id)}/${tab}`, { replace: true })
       return null
     })
     if (ok) setEditing(false)
@@ -93,7 +94,7 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
       <div className="page">
         <BackLink />
         <EmptyState title={`No server called “${id}”`}>
-          It may have been removed. <a href="#/servers">See all servers</a>
+          It may have been removed. <a href="/servers">See all servers</a>
         </EmptyState>
       </div>
     )
@@ -268,7 +269,7 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
 
 function BackLink() {
   return (
-    <a href="#/servers" className="back">
+    <a href="/servers" className="back">
       <Icon name="back" />
       Servers
     </a>

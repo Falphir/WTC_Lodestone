@@ -4,7 +4,7 @@ Plain JS/JSX (no TypeScript), React 19 + Vite. Commands are in the root `CLAUDE.
 
 ## Data flow
 
-No router, no data-fetching library. Five modules in `src/` cover it, and pages go through them, never calling `fetch` or adding a dependency:
+No router, no data-fetching library. Six modules in `src/` cover it, and pages go through them, never calling `fetch` or adding a dependency:
 - **`api.js`:** `api(path, { method, body })` attaches the admin JWT and throws an `Error` with a readable message.
   - The JWT is kept in `localStorage` as `lodestone-auth`, as a plain string. The password never is.
   - Any 401 from any page fires the one handler `App.jsx` registered via `setSignedOutHandler`, dropping back to sign-in. Individual callers don't handle expiry.
@@ -12,10 +12,11 @@ No router, no data-fetching library. Five modules in `src/` cover it, and pages 
 - **`live.js`:** one WebSocket for the whole dashboard, opened lazily and only while something is subscribed, with backoff reconnects.
 - **`hooks.js`:**
   - **`useApi(path, { topics, serverId, refreshMs })`** is the only read path. It loads once, reloads on a matching `HubEvent` topic (debounced 300ms, since a burst of heartbeats arrives together), and polls `refreshMs` as the fallback for a dead socket. `useApi(null)` loads nothing.
-  - **`useRoute()`** is the router: `window.location.hash` split into segments, matched by the if-chain in `App.jsx`. The routes are `#/`, `#/servers`, `#/servers/{id}[/{tab}]`, `#/whitelist`, `#/bans`, `#/applications[/{discordId}]` (the open one shows beside the list), `#/admins`, `#/history` (the audit log) and `#/config` (network-wide settings, the MOTDs today).
+  - **`useRoute()`** is the router: the address split into segments, matched by the if-chain in `App.jsx`. The routes are `/`, `/servers`, `/servers/{id}[/{tab}]`, `/whitelist`, `/bans`, `/applications[/{discordId}]` (the open one shows beside the list), `/admins`, `/history` (the audit log) and `/config` (network-wide settings, the MOTDs today).
   - **A server page** has three tabs, `stats`, `details` and `manage`. One shows at a time, with a `ServerTabBar` pinned to the bottom like PufferPanel's, and power controls in the header.
   - **`useMe()`/`useCan()`:** the signed-in admin and `can('servers.edit')`. See "Permissions" below.
   - **Also here:** `useAction` (mutations), `useHubInfo` (`/api/info`, fetched once per process), `useLiveStatus` and `useTheme`.
+- **`navigate.js`:** moves between pages without a reload. Write links as plain `<a href="/servers">` (one click handler on the document catches them), and call `navigate('/servers')` from code. Old `#/servers` addresses are forwarded.
 - **`notify.js`:** `notify(text, tone)` shows one message at the bottom of the screen for 5 seconds, over any page. For something that isn't about a form on the page; those use `Note`/`ErrorNote`.
 - **`format.js`:** the shared display vocabulary, and the reason two pages never disagree about a badge. New formatting goes here, not inline in a page. It holds:
   - **Status:** `statusOf`/`isUp`.
@@ -78,7 +79,7 @@ No router, no data-fetching library. Five modules in `src/` cover it, and pages 
 
 **Every page in `pages/` is `lazy()`-imported by `App.jsx`,** and rendered inside one `<Suspense>` whose fallback is a `PageSkeleton`. So each route is its own chunk, and only sign-in is in the entry bundle.
 
-**A new page follows that:** add the `lazy()` line next to the others, not a static import, and its entry in `nav.js`. Anything heavy a page pulls in should sit behind the same boundary the charts use.
+**A new page follows that:** add the `lazy()` line next to the others, not a static import, its entry in `nav.js`, and its path in the hub's `DashboardPages`, or refreshing it fails (`DashboardPagesTest` checks). Anything heavy a page pulls in should sit behind the same boundary the charts use.
 
 **Pages derive what they show during render.** The lint config forbids calling `setState` directly inside an effect (`react-hooks/set-state-in-effect`).
 

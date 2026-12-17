@@ -22,7 +22,7 @@ export function ApplicationTable({ applications, selectedId }) {
             return (
               <tr key={a.discordId} className="row-link" aria-current={a.discordId === selectedId || undefined}>
                 <td>
-                  <a href={`#/applications/${encodeURIComponent(a.discordId)}`} className="row-anchor">
+                  <a href={`/applications/${encodeURIComponent(a.discordId)}`} className="row-anchor">
                     <span className="cell-title">{a.discordName || a.discordId}</span>
                     <span className="cell-sub">{a.answers?.mc ?? 'No answers recorded'}</span>
                   </a>

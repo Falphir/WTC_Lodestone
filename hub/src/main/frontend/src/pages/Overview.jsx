@@ -73,7 +73,7 @@ export default function Overview() {
         <EmptyState title="No servers yet">
           {canCreate ? (
             <>
-              Register a server to get its token, then put the token in the mod config. <a href="#/servers">Register a server</a>
+              Register a server to get its token, then put the token in the mod config. <a href="/servers">Register a server</a>
             </>
           ) : (
             'They show here once an admin who can add servers registers one.'
@@ -231,7 +231,7 @@ function ServerRow({ server, laggingBelowTps, from, to, report, forget }) {
     <tbody className="server" data-status={server.status}>
       <tr className="row-link">
         <td>
-          <a href={`#/servers/${encodeURIComponent(server.id)}`} className="row-anchor">
+          <a href={`/servers/${encodeURIComponent(server.id)}`} className="row-anchor">
             <span className="cell-title">{server.name}</span>
             <span className="cell-sub mono">{server.id}</span>
           </a>

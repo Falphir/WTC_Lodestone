@@ -4,7 +4,7 @@ The network's MOTD templates: how a server picks one, how the hub renders and al
 
 ## Templates
 
-**Storage:** `motd_templates` (V19, `MotdTemplate`, `MotdService`, `/api/admin/motds`), a list of MOTDs managed on the dashboard's Configuration page (`#/config`, `MotdPanel`).
+**Storage:** `motd_templates` (V19, `MotdTemplate`, `MotdService`, `/api/admin/motds`), a list of MOTDs managed on the dashboard's Configuration page (`/config`, `MotdPanel`).
 
 **Their text** has `{modpack}`, `{version}` and `{name}` variables, and holds real newlines: a `\n` typed as in `server.properties` is normalised on save.
 
