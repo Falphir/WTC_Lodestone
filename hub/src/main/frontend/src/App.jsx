@@ -4,6 +4,7 @@ import { getToken, setSignedOutHandler } from './api'
 import { BrandLogo, EmptyState, ErrorNote, Icon, PasswordDialog, SidebarNav, Skeleton } from './components'
 import { MeContext, useApi, useLiveStatus, useRoute, useTheme } from './hooks'
 import { PAGES } from './nav'
+import { navigate } from './navigate'
 import { notify, useNotification } from './notify'
 import SignIn from './pages/SignIn'
 
@@ -51,7 +52,7 @@ function Shell({ theme, setTheme }) {
   const route = useRoute()
   const live = useLiveStatus()
   const drawer = useRef(null)
-  const lastOpened = useRef('#/')
+  const lastOpened = useRef('/')
   const notification = useNotification()
 
   const [asked = '', id, tab] = route
@@ -61,22 +62,22 @@ function Shell({ theme, setTheme }) {
   const wanted = PAGES.find((p) => p.path === section) ?? PAGES[0]
   const allowed = pages.includes(wanted)
   const denied = pages.length > 0 && !allowed
-  const here = `#/${route.map(encodeURIComponent).join('/')}`
+  const here = `/${route.map(encodeURIComponent).join('/')}`
 
   // A page they can't open sends them back to the last one they could, or to the front page if that's
-  // the very page they just lost. replace(), so the browser's Back doesn't lead into it again.
+  // the very page they just lost. Replaced, so the browser's Back doesn't lead into it again.
   useEffect(() => {
     if (allowed) lastOpened.current = here
     if (!denied) return
     notify("You don't have permission to access this section.")
-    window.location.replace(lastOpened.current === here ? '#/' : lastOpened.current)
+    navigate(lastOpened.current === here ? '/' : lastOpened.current, { replace: true })
   }, [allowed, denied, here])
 
   // Close the mobile drawer on navigation (link click, or back/forward).
   useEffect(() => {
-    const onHashChange = () => setMenuOpen(false)
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    const onNavigate = () => setMenuOpen(false)
+    window.addEventListener('popstate', onNavigate)
+    return () => window.removeEventListener('popstate', onNavigate)
   }, [])
 
   // The dialog stays mounted at all times (never conditionally rendered) so its CSS open/close
@@ -116,7 +117,7 @@ function Shell({ theme, setTheme }) {
       </aside>
 
       <header className="mobile-bar">
-        <a href="#/" className="brand">
+        <a href="/" className="brand">
           <BrandLogo />
         </a>
         <button type="button" className="icon-button" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-haspopup="true">

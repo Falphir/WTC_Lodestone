@@ -36,7 +36,7 @@ export function ServerMotd({ server, onSaved }) {
         label="MOTD"
         hint={
           <>
-            Picked from the network MOTDs on the {can('motd.manage') ? <a href="#/config">Configuration</a> : 'Configuration'} page. Running servers show a change
+            Picked from the network MOTDs on the {can('motd.manage') ? <a href="/config">Configuration</a> : 'Configuration'} page. Running servers show a change
             within a minute.
           </>
         }

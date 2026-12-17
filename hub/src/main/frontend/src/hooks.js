@@ -15,16 +15,16 @@ export function useCan() {
   return (permission) => me?.permissions.includes(permission) ?? false
 }
 
-/** The current route, from the URL hash: '#/servers/genesis' -> ['servers', 'genesis']. */
+/** The current route, from the address: '/servers/genesis' -> ['servers', 'genesis']. */
 export function useRoute() {
-  const hash = useSyncExternalStore(
+  const path = useSyncExternalStore(
     (onChange) => {
-      window.addEventListener('hashchange', onChange)
-      return () => window.removeEventListener('hashchange', onChange)
+      window.addEventListener('popstate', onChange)
+      return () => window.removeEventListener('popstate', onChange)
     },
-    () => window.location.hash,
+    () => window.location.pathname,
   )
-  return hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  return path.split('/').filter(Boolean).map(decodeURIComponent)
 }
 
 /**

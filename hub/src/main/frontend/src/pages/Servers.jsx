@@ -83,7 +83,7 @@ export default function Servers() {
             {created.modpackPending ? (
               <>
                 Its mod config already has this token. The modpack's server files are being added now, and the install
-                runs after them: <a href={`#/servers/${encodeURIComponent(created.hubId)}`}>its page</a> shows how that's
+                runs after them: <a href={`/servers/${encodeURIComponent(created.hubId)}`}>its page</a> shows how that's
                 going.
               </>
             ) : (
@@ -146,7 +146,7 @@ export default function Servers() {
                 .map((s) => (
                   <tr key={s.id} className="row-link">
                     <td>
-                      <a href={`#/servers/${encodeURIComponent(s.id)}`} className="row-anchor cell-server">
+                      <a href={`/servers/${encodeURIComponent(s.id)}`} className="row-anchor cell-server">
                         {s.listing.iconUrl && <img src={s.listing.iconUrl} alt="" className="server-icon" />}
                         <span>
                           <span className="cell-title">{s.name}</span>

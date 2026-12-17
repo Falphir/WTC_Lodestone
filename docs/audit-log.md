@@ -33,7 +33,7 @@ The bot names who it's acting for without any handler passing it:
 
 **The API:** `GET /api/admin/audit?before=&limit=` (1–200, default 50) pages newest first.
 
-**The History page** (`#/history`, `pages/History.jsx`) merges pages by id, so a live refresh (topic `audit`) never leaves a gap between the newest page and older ones.
+**The History page** (`/history`, `pages/History.jsx`) merges pages by id, so a live refresh (topic `audit`) never leaves a gap between the newest page and older ones.
 
 **A new action key** also gets a label in `format.js`'s `auditAction`. Unknown keys show raw.
 

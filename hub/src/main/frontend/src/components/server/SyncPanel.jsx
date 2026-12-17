@@ -17,7 +17,7 @@ export function SyncPanel({ servers, syncOf }) {
       <ul className="sync-list">
         {rows.map((s) => (
           <li key={s.id}>
-            <a href={`#/servers/${encodeURIComponent(s.id)}`}>{s.name}</a>
+            <a href={`/servers/${encodeURIComponent(s.id)}`}>{s.name}</a>
             <Badge tone={s.sync.tone}>{s.sync.label}</Badge>
             <small className="muted">{s.sync.detail}</small>
           </li>
