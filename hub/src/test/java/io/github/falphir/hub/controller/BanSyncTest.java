@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.falphir.hub.TestRoles;
 import io.github.falphir.hub.repository.NetworkBanRepository;
 import io.github.falphir.hub.service.AdminUserService;
 import io.github.falphir.hub.service.BanService;
@@ -126,7 +127,7 @@ class BanSyncTest {
     }
 
     private String adminToken() throws Exception {
-        admins.create("ban-tester", "ban-tester-password");
+        admins.create("ban-tester", "ban-tester-password", TestRoles.OWNER);
         String body = mvc.perform(post("/api/auth/token").with(httpBasic("ban-tester", "ban-tester-password")))
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + JsonPath.read(body, "$.token");

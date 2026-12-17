@@ -1,15 +1,26 @@
-import { useState } from 'react'
-import { api, currentAdmin } from '../api'
-import { Dialog, ErrorNote, Field, Icon, Note, PageHead, Panel } from '../components'
-import { formatDate } from '../format'
-import { useAction, useApi } from '../hooks'
+import { useCallback, useState } from 'react'
+import { api } from '../api'
+import { AccessDialog, Badge, ErrorNote, Field, Icon, Note, PageHead, Panel, PasswordDialog, RolesPanel } from '../components'
+import { formatDate, plural } from '../format'
+import { useAction, useApi, useMe } from '../hooks'
 
 export default function Admins() {
-  const { data: admins, error: loadError, reload } = useApi('/api/admin/users', { topics: ['admins'] })
+  const { data: admins, error: loadError, reload: reloadAdmins } = useApi('/api/admin/users', { topics: ['admins'] })
+  const { data: roles, error: rolesError, reload: reloadRoles } = useApi('/api/admin/roles', { topics: ['admins'] })
+  const { data: permissions } = useApi('/api/admin/roles/permissions')
+  const self = useMe()
+  // a role change shows in the accounts that have it, and the other way round
+  const reload = useCallback(() => {
+    reloadAdmins()
+    reloadRoles()
+  }, [reloadAdmins, reloadRoles])
   const [creating, setCreating] = useState(false)
   const [passwordFor, setPasswordFor] = useState(null)
+  const [accessFor, setAccessFor] = useState(null)
+  const [saved, setSaved] = useState(null)
   const { run, busy, message, error } = useAction(reload)
-  const me = currentAdmin()
+  const me = self.username
+  const ready = admins && roles && permissions
 
   function toggle(admin) {
     const verb = admin.enabled ? 'Disable' : 'Enable'
@@ -32,7 +43,8 @@ export default function Admins() {
     <div className="page">
       <PageHead
         actions={
-          !creating && (
+          !creating &&
+          roles && (
             <button type="button" className="button button-primary" onClick={() => setCreating(true)}>
               <Icon name="plus" />
               Add admin
@@ -41,15 +53,16 @@ export default function Admins() {
         }
       >
         <h1>Admins</h1>
-        <p className="muted">Everyone here can manage servers, the whitelist and other admins.</p>
+        <p className="muted">What each admin can do comes from their roles, plus any exceptions of their own.</p>
       </PageHead>
 
       {creating && (
         <CreateForm
+          roles={roles.filter((r) => r.assignable)}
           onCancel={() => setCreating(false)}
-          onCreate={async (username, password) => {
+          onCreate={async (username, password, roleId) => {
             const ok = await run(async () => {
-              await api('/api/admin/users', { method: 'POST', body: { username, password } })
+              await api('/api/admin/users', { method: 'POST', body: { username, password, roleIds: [roleId] } })
               return `Added ${username}. They can sign in now.`
             })
             if (ok) setCreating(false)
@@ -58,16 +71,18 @@ export default function Admins() {
         />
       )}
 
-      <Note>{message}</Note>
-      <ErrorNote>{error || loadError}</ErrorNote>
+      <Note>{message || saved}</Note>
+      <ErrorNote>{error || loadError || rolesError}</ErrorNote>
 
-      {admins && (
+      {ready && (
         <Panel>
-          <table className="table">
+          <table className="table table-cards admin-table">
             <thead>
               <tr>
                 <th>Admin</th>
-                <th>Access</th>
+                <th>Roles</th>
+                <th>Permissions</th>
+                <th>Sign-in</th>
                 <th className="hide-sm">Added</th>
                 <th>
                   <span className="visually-hidden">Actions</span>
@@ -75,7 +90,7 @@ export default function Admins() {
               </tr>
             </thead>
             <tbody>
-              {admins.map((a) => (
+              {byRank(admins, roles).map((a) => (
                 <tr key={a.id}>
                   <td>
                     <span className="cell-title">
@@ -83,22 +98,57 @@ export default function Admins() {
                       {a.username === me && <span className="tag">You</span>}
                     </span>
                   </td>
-                  <td className={a.enabled ? '' : 'muted'}>{a.enabled ? 'Can sign in' : 'Disabled'}</td>
-                  <td className="hide-sm muted">{formatDate(a.createdAt)}</td>
+                  <td data-label="Roles">
+                    <span className="role-tags">
+                      {a.roles.map((r) => (
+                        <span key={r.id} className="tag">
+                          {r.name}
+                        </span>
+                      ))}
+                      {a.roles.length === 0 && <span className="muted">No role</span>}
+                    </span>
+                  </td>
+                  <td data-label="Permissions">
+                    <span>
+                      {a.permissions.length === permissions.length ? 'All' : `${a.permissions.length} of ${permissions.length}`}
+                      {exceptions(a, roles) > 0 && <span className="cell-sub">{plural(exceptions(a, roles), 'exception')}</span>}
+                    </span>
+                  </td>
+                  <td data-label="Sign-in">
+                    <Badge tone={a.enabled ? 'good' : 'none'}>{a.enabled ? 'Allowed' : 'Disabled'}</Badge>
+                  </td>
+                  <td data-label="Added" className="hide-sm muted">{formatDate(a.createdAt)}</td>
                   <td className="actions">
-                    <button type="button" className="button button-quiet" disabled={busy} onClick={() => setPasswordFor(a)}>
-                      Change password
-                    </button>
-                    {a.username !== me && (
-                      <>
-                        <button type="button" className="button button-quiet" disabled={busy} onClick={() => toggle(a)}>
-                          {a.enabled ? 'Disable' : 'Enable'}
+                    <div className="row-actions">
+                      {a.manageable && (
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setSaved(null)
+                            setAccessFor(a)
+                          }}
+                        >
+                          <Icon name="edit" />
+                          Edit access
                         </button>
-                        <button type="button" className="button button-quiet button-danger" disabled={busy} onClick={() => remove(a)}>
-                          Delete
-                        </button>
-                      </>
-                    )}
+                      )}
+                      {(a.manageable || a.username === me) && (
+                        <IconAction icon="key" label={`Change password for ${a.username}`} disabled={busy} onClick={() => setPasswordFor(a)} />
+                      )}
+                      {a.manageable && (
+                        <>
+                          <IconAction
+                            icon={a.enabled ? 'bans' : 'check'}
+                            label={`${a.enabled ? 'Disable' : 'Enable'} ${a.username}`}
+                            disabled={busy}
+                            onClick={() => toggle(a)}
+                          />
+                          <IconAction icon="trash" label={`Delete ${a.username}`} danger disabled={busy} onClick={() => remove(a)} />
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -107,28 +157,64 @@ export default function Admins() {
         </Panel>
       )}
 
+      {ready && <RolesPanel roles={roles} admins={admins} permissions={permissions} mine={self.permissions} onChanged={reload} />}
+
+      {accessFor && (
+        <AccessDialog
+          admin={accessFor}
+          roles={roles}
+          permissions={permissions}
+          mine={self.permissions}
+          onClose={() => setAccessFor(null)}
+          onSaved={(text) => {
+            setAccessFor(null)
+            setSaved(text)
+            reload()
+          }}
+        />
+      )}
+
       {passwordFor && (
         <PasswordDialog
-          admin={passwordFor}
-          isMe={passwordFor.username === me}
+          admin={passwordFor.username === me ? null : passwordFor}
           onClose={() => setPasswordFor(null)}
-          onSave={async (password) => {
-            const ok = await run(async () => {
-              await api(`/api/admin/users/${passwordFor.id}`, { method: 'PATCH', body: { password } })
-              return `Changed the password for ${passwordFor.username}.`
-            })
-            if (ok) setPasswordFor(null)
+          onSaved={(text) => {
+            setPasswordFor(null)
+            setSaved(text)
           }}
-          busy={busy}
         />
       )}
     </div>
   )
 }
 
-function CreateForm({ onCreate, onCancel, busy }) {
+/** Highest ranked first, as the roles below are listed, then by name. No role ranks last. */
+function byRank(admins, roles) {
+  const rank = (admin) => {
+    const at = roles.findIndex((role) => admin.roles.some((r) => r.id === role.id))
+    return at < 0 ? roles.length : at
+  }
+  return [...admins].sort((a, b) => rank(a) - rank(b) || a.username.localeCompare(b.username))
+}
+
+function IconAction({ icon, label, danger, ...props }) {
+  return (
+    <button type="button" className={`button${danger ? ' button-danger' : ''}`} title={label} aria-label={label} {...props}>
+      <Icon name={icon} />
+    </button>
+  )
+}
+
+/** How many exceptions count: an Owner's are kept, in case they stop being one, but do nothing. */
+function exceptions(admin, roles) {
+  const owner = admin.roles.some((r) => roles.find((role) => role.id === r.id)?.owner)
+  return owner ? 0 : Object.keys(admin.overrides).length
+}
+
+function CreateForm({ roles, onCreate, onCancel, busy }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [roleId, setRoleId] = useState('')
   return (
     <Panel
       as="form"
@@ -136,7 +222,7 @@ function CreateForm({ onCreate, onCancel, busy }) {
       className="form"
       onSubmit={(e) => {
         e.preventDefault()
-        onCreate(username, password)
+        onCreate(username, password, Number(roleId))
       }}
     >
       <h2>Add an admin</h2>
@@ -155,6 +241,18 @@ function CreateForm({ onCreate, onCancel, busy }) {
         <Field label="Password" hint="At least 8 characters. Share it with them privately.">
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="new-password" required />
         </Field>
+        <Field label="Role" hint="More roles and exceptions can be added afterwards.">
+          <select value={roleId} onChange={(e) => setRoleId(e.target.value)} required>
+            <option value="" disabled>
+              Pick a role
+            </option>
+            {roles.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
       <div className="form-actions">
         <button type="submit" className="button button-primary" disabled={busy}>
@@ -165,34 +263,5 @@ function CreateForm({ onCreate, onCancel, busy }) {
         </button>
       </div>
     </Panel>
-  )
-}
-
-function PasswordDialog({ admin, isMe, onSave, onClose, busy }) {
-  const [password, setPassword] = useState('')
-
-  return (
-    <Dialog onClose={onClose}>
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSave(password)
-        }}
-      >
-        <h2>{isMe ? 'Change your password' : `Change password for ${admin.username}`}</h2>
-        <Field label="New password" hint={`At least 8 characters.${isMe ? ' You stay signed in on this browser.' : ''}`}>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete="new-password" required autoFocus />
-        </Field>
-        <div className="form-actions">
-          <button type="submit" className="button button-primary" disabled={busy}>
-            Change password
-          </button>
-          <button type="button" className="button" onClick={onClose}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </Dialog>
   )
 }

@@ -16,18 +16,24 @@ import io.github.falphir.hub.service.ServerService;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
@@ -40,6 +46,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
 @Configuration
 @EnableConfigurationProperties(LodestoneProperties.class)
+@EnableMethodSecurity // each admin endpoint names the permission it needs, in @PreAuthorize
 public class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
@@ -94,8 +101,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ServerService serverService, LoginThrottle loginThrottle)
-            throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ServerService serverService, LoginThrottle loginThrottle,
+            UserDetailsService accounts) throws Exception {
         http
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
                 .authorizeHttpRequests(auth -> auth
@@ -117,7 +124,7 @@ public class SecurityConfig {
                 .formLogin(Customizer.withDefaults())
                 .oauth2ResourceServer(oauth -> oauth
                         .bearerTokenResolver(adminBearerTokens())
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(rolesFromJwt())))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(accountFromJwt(accounts))))
                 .exceptionHandling(ex -> ex.defaultAuthenticationEntryPointFor(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
@@ -142,13 +149,15 @@ public class SecurityConfig {
         };
     }
 
-    /** AuthController puts the admin's roles in a "roles" claim; turn them back into ROLE_ authorities. */
-    private static JwtAuthenticationConverter rolesFromJwt() {
-        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
-        authorities.setAuthoritiesClaimName("roles");
-        authorities.setAuthorityPrefix("ROLE_");
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(authorities);
-        return converter;
+    /**
+     * The token only proves who it is. What they may do, and whether the account still exists and is
+     * enabled, is read from the database each time, so a change applies at once. The exceptions are 401s.
+     */
+    private static Converter<Jwt, AbstractAuthenticationToken> accountFromJwt(UserDetailsService accounts) {
+        return jwt -> {
+            UserDetails account = accounts.loadUserByUsername(jwt.getSubject());
+            if (!account.isEnabled()) throw new DisabledException("This account is disabled");
+            return new JwtAuthenticationToken(jwt, account.getAuthorities());
+        };
     }
 }

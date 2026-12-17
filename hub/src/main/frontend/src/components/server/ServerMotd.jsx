@@ -1,6 +1,6 @@
 import { api } from '../../api'
 import { motdMissing, renderMotd, unsupported } from '../../format'
-import { useAction, useApi } from '../../hooks'
+import { useAction, useApi, useCan } from '../../hooks'
 import { ErrorNote } from '../ui/ErrorNote'
 import { Field } from '../ui/Field'
 import { MinecraftText } from '../ui/MinecraftText'
@@ -14,6 +14,7 @@ import { Panel } from '../ui/Panel'
 export function ServerMotd({ server, onSaved }) {
   const { data: motds } = useApi('/api/admin/motds', { topics: ['servers'] })
   const { run, busy, error } = useAction(onSaved)
+  const can = useCan()
   const why = unsupported(server, 'motd')
   const picked = motds?.find((m) => m.id === server.motd?.templateId)
   const listing = { modpack: server.listing.modpack, version: server.listing.modpackVersion, name: server.name }
@@ -35,12 +36,12 @@ export function ServerMotd({ server, onSaved }) {
         label="MOTD"
         hint={
           <>
-            Picked from the network MOTDs on the <a href="#/config">Configuration</a> page. Running servers show a change
+            Picked from the network MOTDs on the {can('motd.manage') ? <a href="#/config">Configuration</a> : 'Configuration'} page. Running servers show a change
             within a minute.
           </>
         }
       >
-        <select value={server.motd?.templateId ?? 0} onChange={(e) => pick(e.target.value)} disabled={busy || !motds || !!why}>
+        <select value={server.motd?.templateId ?? 0} onChange={(e) => pick(e.target.value)} disabled={busy || !motds || !!why || !can('servers.edit')}>
           <option value={0}>None (keeps its own)</option>
           {motds?.map((m) => (
             <option key={m.id} value={m.id}>

@@ -27,6 +27,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.falphir.hub.TestRoles;
 import io.github.falphir.hub.entity.AuditEntry;
 import io.github.falphir.hub.repository.AuditEntryRepository;
 
@@ -109,7 +110,7 @@ class AuditLogTest {
 
     @Test
     void theEndpointListsEntriesAndRefusesABadLimit() throws Exception {
-        admins.create("audit-tester", "audit-tester-password"); // records itself, so it goes first
+        admins.create("audit-tester", "audit-tester-password", TestRoles.OWNER); // records itself, so it goes first
         audit.record("server.edit", "alpha", "name");
         String token = JsonPath.read(mvc.perform(post("/api/auth/token").with(httpBasic("audit-tester", "audit-tester-password")))
                 .andReturn().getResponse().getContentAsString(), "$.token");

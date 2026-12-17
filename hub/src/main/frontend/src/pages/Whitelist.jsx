@@ -12,11 +12,12 @@ import {
   WhitelistTable,
 } from '../components'
 import { plural, whitelistSync } from '../format'
-import { useAction, useApi } from '../hooks'
+import { useAction, useApi, useCan } from '../hooks'
 
 export default function Whitelist() {
   const { data: players, error: loadError, reload } = useApi('/api/admin/whitelist', { topics: ['whitelist'] })
-  const { data: servers } = useApi('/api/admin/servers', { refreshMs: 60_000, topics: ['servers', 'whitelist'] })
+  const can = useCan()
+  const { data: servers } = useApi(can('servers.view') ? '/api/admin/servers' : null, { refreshMs: 60_000, topics: ['servers', 'whitelist'] })
   const [name, setName] = useState('')
   const [query, setQuery] = useState('')
   const { run, busy, message, error } = useAction(reload)

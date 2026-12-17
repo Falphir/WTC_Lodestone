@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +20,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import io.github.falphir.hub.TestRoles;
+import io.github.falphir.hub.entity.AdminUser;
 import io.github.falphir.hub.entity.AuditEntry;
+import io.github.falphir.hub.repository.AdminRoleRepository;
+import io.github.falphir.hub.repository.AdminUserRepository;
 import io.github.falphir.hub.repository.AuditEntryRepository;
 
 /** Each kind of admin change leaves one audit row naming the admin; a refused one leaves none. */
@@ -37,12 +43,18 @@ class AuditRecordingTest {
     @Autowired private ServerService servers;
     @Autowired private MotdService motds;
     @Autowired private AdminUserService admins;
+    @Autowired private AdminRoleService roles;
+    @Autowired private AdminUserRepository adminRows;
+    @Autowired private AdminRoleRepository roleRows;
     @Autowired private DiscordBotService discord;
     @Autowired private DiscordApplicationService applications;
 
     @BeforeEach
     void signedInAsAnAdmin() {
         entries.deleteAll(); // rolled back with the test
+        AdminUser me = new AdminUser("audit-admin", "x");
+        me.setRoles(List.of(roleRows.findByOwnerTrue()));
+        adminRows.save(me);
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("audit-admin", null, "ROLE_ADMIN"));
         when(mojang.lookup("Alice")).thenReturn(Optional.of(new MojangProfiles.Profile(ALICE, "Alice")));
     }
@@ -105,16 +117,24 @@ class AuditRecordingTest {
         long id = motds.create("audit-motd", "Hello").id();
         motds.update(id, "audit-motd-2", "Hello again");
         motds.delete(id);
-        long admin = admins.create("audit-new-admin", "a-password").getId();
-        admins.update(admin, "another-password", false);
+        long admin = admins.create("audit-new-admin", "a-password", TestRoles.OWNER).getId();
+        admins.update(admin, new AdminUserService.Patch("another-password", false, null, null));
+        long role = roles.create("audit-role", Set.of("bans.manage", "audit.view")).getId();
+        roles.edit(role, "audit-role-2", Set.of("bans.manage", "motd.manage"));
+        admins.update(admin, new AdminUserService.Patch(null, null, List.of(role), Map.of("audit.view", true, "bans.manage", false)));
         admins.delete(admin);
+        roles.delete(role);
 
         assertThat(rows()).contains(
                 "motd.create audit-motd null",
                 "motd.edit audit-motd-2 renamed from audit-motd",
                 "motd.delete audit-motd-2 null",
-                "admin.create audit-new-admin null",
+                "admin.create audit-new-admin Owner",
                 "admin.edit audit-new-admin password changed, disabled",
+                "role.create audit-role bans.manage, audit.view",
+                "role.edit audit-role-2 renamed from audit-role, +motd.manage, -audit.view",
+                "admin.edit audit-new-admin roles: audit-role-2, exceptions: -bans.manage, +audit.view",
+                "role.delete audit-role-2 null",
                 "admin.delete audit-new-admin null");
     }
 

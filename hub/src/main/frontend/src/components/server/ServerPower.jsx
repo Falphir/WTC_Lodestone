@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../api'
-import { useAction, useApi } from '../../hooks'
+import { useAction, useApi, useCan } from '../../hooks'
 import { Badge } from '../ui/Badge'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Icon } from '../ui/Icon'
@@ -19,12 +19,14 @@ const CONFIRM = {
 /**
  * Start / stop / restart / kill for a server linked to PufferPanel, sitting in the server page's
  * header the way PufferPanel's own does. The hub makes the calls, so the browser never holds the
- * panel's credentials; the state is polled from the panel itself.
+ * panel's credentials; the state is polled from the panel itself. Without `servers.power`, only the
+ * state shows.
  */
 export function ServerPower({ server }) {
   const path = `/api/admin/servers/${encodeURIComponent(server.id)}/power`
   const { data: power, error: statusError, reload } = useApi(path, { refreshMs: 5000, topics: ['servers'] })
   const { run, busy, message, error } = useAction(reload)
+  const canPower = useCan()('servers.power')
   const [confirming, setConfirming] = useState(null)
 
   async function act(action) {
@@ -53,22 +55,26 @@ export function ServerPower({ server }) {
         ) : (
           statusError && <Badge tone="crit" title={statusError}>Unknown</Badge>
         )}
-        <button type="button" className="button" disabled={locked || running} onClick={() => act('start')}>
-          <Icon name="play" />
-          Start
-        </button>
-        <button type="button" className="button" disabled={locked || !running} onClick={() => act('restart')}>
-          <Icon name="restart" />
-          Restart
-        </button>
-        <button type="button" className="button" disabled={locked || !running} onClick={() => setConfirming('stop')}>
-          <Icon name="stop" />
-          Stop
-        </button>
-        <button type="button" className="button button-danger" disabled={locked || !running} onClick={() => setConfirming('kill')}>
-          <Icon name="kill" />
-          Kill
-        </button>
+        {canPower && (
+          <>
+            <button type="button" className="button" disabled={locked || running} onClick={() => act('start')}>
+              <Icon name="play" />
+              Start
+            </button>
+            <button type="button" className="button" disabled={locked || !running} onClick={() => act('restart')}>
+              <Icon name="restart" />
+              Restart
+            </button>
+            <button type="button" className="button" disabled={locked || !running} onClick={() => setConfirming('stop')}>
+              <Icon name="stop" />
+              Stop
+            </button>
+            <button type="button" className="button button-danger" disabled={locked || !running} onClick={() => setConfirming('kill')}>
+              <Icon name="kill" />
+              Kill
+            </button>
+          </>
+        )}
       </div>
       {note && <small className={error || statusError ? 'power-note power-note-error' : 'power-note muted'}>{note}</small>}
 

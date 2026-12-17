@@ -5,7 +5,7 @@ The rules for changing bot code. Commands are in the root `CLAUDE.md`; why the b
 - **The bot keeps no durable state.** Everything it needs lives on the hub, reached through `src/hub.js`, the one module that talks to it.
   - What it holds in memory are caches it can lose: the config (`src/config.js`, 60s), `/review`'s suggestion list (15s), and half-filled `/apply` answers (15 min).
   - Never add a local file or database.
-- **It's an ordinary hub admin, not a special account.** It signs in with the `discord-bot` account at `POST /api/auth/token`. It never calls game servers, and it calls Mojang only through the hub (`GET /api/admin/mojang/{name}`; `src/mojang.js` is a pass-through).
+- **It's an ordinary hub admin, not a special account.** It signs in with the `discord-bot` account at `POST /api/auth/token`, and can do what its Bot role allows, so calling a new hub endpoint may need a permission added to it (`docs/hub-auth.md`). It never calls game servers, and it calls Mojang only through the hub (`GET /api/admin/mojang/{name}`; `src/mojang.js` is a pass-through).
   - The only things it calls directly are Discord and the cosmetic skin renders (Visage, then mc-heads, in `src/lib/embeds.js`).
 - **Every hub call names who it's for,** for the audit log. `src/events/interactionCreate.js` runs each interaction inside `hub.actingFor(interaction.user, …)`, and `hub.js` adds the `X-Lodestone-On-Behalf-Of` header.
   - A new command needs nothing extra.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { EmptyState, ErrorNote, LineChart, PageHead, Panel, RelativeTime, Sparkline, StatusBadge } from '../components'
 import { formatMemory, formatMspt, formatTps, isUp, msptTone, plural, statusOf } from '../format'
-import { useApi, useHubInfo } from '../hooks'
+import { useApi, useCan, useHubInfo } from '../hooks'
 
 const WINDOW_HOURS = 6
 // Heartbeats land a minute apart and each server's land on its own seconds, so the network line is
@@ -10,6 +10,7 @@ const WINDOW_HOURS = 6
 const BUCKET_MS = 5 * 60_000
 
 export default function Overview() {
+  const canCreate = useCan()('servers.create')
   const info = useHubInfo()
   const { data: servers, error, stale } = useApi('/api/admin/servers', { refreshMs: 60_000, topics: ['servers'] })
 
@@ -70,7 +71,13 @@ export default function Overview() {
 
       {rows.length === 0 ? (
         <EmptyState title="No servers yet">
-          Register a server to get its token, then put the token in the mod config. <a href="#/servers">Register a server</a>
+          {canCreate ? (
+            <>
+              Register a server to get its token, then put the token in the mod config. <a href="#/servers">Register a server</a>
+            </>
+          ) : (
+            'They show here once an admin who can add servers registers one.'
+          )}
         </EmptyState>
       ) : (
         <>

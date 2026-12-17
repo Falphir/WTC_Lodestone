@@ -1,6 +1,19 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { api } from './api'
 import { isConnected, subscribe, subscribeStatus } from './live'
+
+/** The signed-in admin, from `/api/admin/me`: `{ username, owner, permissions }`. App.jsx loads it once and keeps it fresh. */
+export const MeContext = createContext(null)
+
+export function useMe() {
+  return useContext(MeContext)
+}
+
+/** `can('servers.edit')`: whether to offer something. The hub decides for itself whether to allow it. */
+export function useCan() {
+  const me = useMe()
+  return (permission) => me?.permissions.includes(permission) ?? false
+}
 
 /** The current route, from the URL hash: '#/servers/genesis' -> ['servers', 'genesis']. */
 export function useRoute() {

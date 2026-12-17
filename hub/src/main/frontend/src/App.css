@@ -101,8 +101,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
   font-weight: 500;
+  text-align: left;
   color: var(--ink-2);
+  cursor: pointer;
+}
+
+.whoami:hover {
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .icon-button {
@@ -1456,6 +1469,7 @@
 }
 
 .wizard-body {
+  position: relative; /* keeps .visually-hidden text in here, or it makes the dialog scroll too */
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1702,6 +1716,195 @@
 
 .manage-row.motd-row > .button-row {
   flex-direction: row;
+}
+
+/* Always mounted, so a screen reader announces the text when it arrives. Over the page, never in its way. */
+.notification {
+  position: fixed;
+  z-index: 10;
+  bottom: calc(72px + env(safe-area-inset-bottom)); /* clear of a server page's .tab-bar */
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+
+.notification[data-tone='error'] {
+  border-color: var(--crit);
+  background: color-mix(in srgb, var(--crit) 16%, var(--surface));
+  color: var(--crit-ink);
+}
+
+.notification:empty {
+  visibility: hidden;
+}
+
+/* ---------- admins ---------- */
+
+.manage-row.role-row > .button-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.admin-table td .role-tags,
+.admin-table td .status {
+  vertical-align: middle;
+}
+
+.role-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.role-tags .tag {
+  margin: 0;
+}
+
+.row-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.role-list {
+  position: relative; /* what the rows' offsetTop is measured from */
+}
+
+.role-row > .role-name {
+  flex: 1;
+}
+
+/* Fills the row's left end, so its margins cancel .manage-row's padding.
+   touch-action: a finger on the handle drags the role instead of scrolling the page */
+.drag-handle {
+  flex: none;
+  align-self: stretch;
+  width: 56px;
+  height: auto;
+  margin: -14px -4px -14px -16px;
+  border-radius: 0;
+  outline-offset: -2px; /* the panel would clip a focus ring outside the row */
+  cursor: grab;
+  touch-action: none;
+}
+
+.role-list[data-dragging] {
+  user-select: none;
+}
+
+.role-list[data-dragging] .role-row {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.role-list[data-dragging] .role-row[data-dragged] {
+  position: relative;
+  z-index: 1;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  transition: none;
+}
+
+.role-row[data-dragged] .drag-handle {
+  cursor: grabbing;
+}
+
+.section-note {
+  margin: 0 0 12px;
+}
+
+/* a block of checkboxes in a dialog, named by its legend */
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.check-list legend,
+.list-label {
+  margin: 0;
+  padding: 0 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.check-list .check-field {
+  color: var(--ink);
+}
+
+.check-list .check-field input {
+  flex: none;
+}
+
+/* each permission with its outcome, and where that comes from */
+.permission-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.permission-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.permission-list .status {
+  white-space: normal;
+}
+
+.permission-list .status svg {
+  flex: none;
+}
+
+.permission-list select {
+  flex: none;
+  width: 168px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+/* an exception stands out from the rows that just follow the roles */
+.permission-list select[data-exception] {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .permission-list li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .permission-list select {
+    width: 100%;
+  }
+
+  .admin-table td[data-label] > span {
+    text-align: right;
+  }
 }
 
 .motd-title {

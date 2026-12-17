@@ -184,6 +184,10 @@ const AUDIT_ACTIONS = {
   'admin.create': 'Added an admin',
   'admin.edit': 'Edited an admin',
   'admin.delete': 'Removed an admin',
+  'role.create': 'Added a role',
+  'role.edit': 'Edited a role',
+  'role.delete': 'Deleted a role',
+  'role.order': 'Re-ranked the roles',
   'login.lockout': 'Locked out sign-ins',
   'discord.config': 'Changed the Discord bot settings',
 }

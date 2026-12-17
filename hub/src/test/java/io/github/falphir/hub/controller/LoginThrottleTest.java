@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.falphir.hub.TestRoles;
 import io.github.falphir.hub.entity.AuditEntry;
 import io.github.falphir.hub.repository.AuditEntryRepository;
 import io.github.falphir.hub.service.AdminUserService;
@@ -36,7 +37,7 @@ class LoginThrottleTest {
 
     @Test
     void repeatedFailuresThrottleEvenTheRightPassword() throws Exception {
-        admins.create("throttle-a", "right-password");
+        admins.create("throttle-a", "right-password", TestRoles.OWNER);
         for (int i = 0; i < 5; i++) signIn("10.39.1.1", "throttle-a", "wrong", status().isUnauthorized());
 
         signIn("10.39.1.1", "throttle-a", "right-password", status().isTooManyRequests());
@@ -49,7 +50,7 @@ class LoginThrottleTest {
 
     @Test
     void successResetsTheIp() throws Exception {
-        admins.create("throttle-b", "right-password");
+        admins.create("throttle-b", "right-password", TestRoles.OWNER);
         for (int i = 0; i < 4; i++) signIn("10.39.2.1", "throttle-b", "wrong", status().isUnauthorized());
         signIn("10.39.2.1", "throttle-b", "right-password", status().isOk());
         for (int i = 0; i < 4; i++) signIn("10.39.2.1", "throttle-b", "wrong", status().isUnauthorized());
@@ -57,7 +58,7 @@ class LoginThrottleTest {
 
     @Test
     void anotherIpIsNotAffected() throws Exception {
-        admins.create("throttle-c", "right-password");
+        admins.create("throttle-c", "right-password", TestRoles.OWNER);
         for (int i = 0; i < 5; i++) signIn("10.39.3.1", "throttle-c", "wrong", status().isUnauthorized());
         signIn("10.39.3.1", "throttle-c", "right-password", status().isTooManyRequests());
         signIn("10.39.3.2", "throttle-c", "right-password", status().isOk());
@@ -65,7 +66,7 @@ class LoginThrottleTest {
 
     @Test
     void usernameLockSparesCleanIps() throws Exception {
-        admins.create("throttle-d", "right-password");
+        admins.create("throttle-d", "right-password", TestRoles.OWNER);
         // 5 IPs x 4 failures: no IP is locked, the username is (20).
         for (int ip = 1; ip <= 5; ip++) {
             for (int i = 0; i < 4; i++) signIn("10.39.4." + ip, "throttle-d", "wrong", status().isUnauthorized());

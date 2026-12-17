@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,12 +36,14 @@ public class AdminMotdController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyAuthority('motd.manage', 'servers.view', 'servers.create')")
     @Operation(summary = "Network MOTDs", description = "Every MOTD servers can pick, by name, each with the ids of the servers using it.")
     public List<MotdService.MotdView> list() {
         return motds.list();
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('motd.manage')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add a MOTD", description = "The first one added becomes the default. 409 if the name is taken.")
     public MotdService.MotdView create(@Valid @RequestBody MotdRequest request) {
@@ -48,6 +51,7 @@ public class AdminMotdController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('motd.manage')")
     @Operation(summary = "Edit a MOTD",
             description = "Servers using it show the change within a heartbeat (with a mod that applies MOTDs).")
     public MotdService.MotdView update(@PathVariable long id, @Valid @RequestBody MotdRequest request) {
@@ -55,12 +59,14 @@ public class AdminMotdController {
     }
 
     @PutMapping("/{id}/default")
+    @PreAuthorize("hasAuthority('motd.manage')")
     @Operation(summary = "Make a MOTD the default", description = "The one preselected when creating a server.")
     public MotdService.MotdView makeDefault(@PathVariable long id) {
         return motds.makeDefault(id);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('motd.manage')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a MOTD", description = "409 while servers use it; the message names them.")
     public void delete(@PathVariable long id) {

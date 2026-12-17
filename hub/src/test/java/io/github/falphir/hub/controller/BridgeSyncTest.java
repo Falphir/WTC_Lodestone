@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.falphir.hub.TestRoles;
 import io.github.falphir.hub.repository.WhitelistedPlayerRepository;
 import io.github.falphir.hub.service.AdminUserService;
 import io.github.falphir.hub.service.ServerService;
@@ -268,7 +269,7 @@ class BridgeSyncTest {
     }
 
     private String adminToken() throws Exception {
-        admins.create("sync-tester", "sync-tester-password");
+        admins.create("sync-tester", "sync-tester-password", TestRoles.OWNER);
         String body = mvc.perform(post("/api/auth/token").with(httpBasic("sync-tester", "sync-tester-password")))
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + JsonPath.read(body, "$.token");

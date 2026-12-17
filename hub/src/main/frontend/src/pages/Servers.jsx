@@ -16,13 +16,14 @@ import {
   TokenNotice,
 } from '../components'
 import { formatDate, statusOf, whitelistSync } from '../format'
-import { useAction, useApi } from '../hooks'
+import { useAction, useApi, useCan } from '../hooks'
 
 export default function Servers() {
   const { data: servers, error, reload } = useApi('/api/admin/servers', { refreshMs: 60_000, topics: ['servers'] })
   const [registering, setRegistering] = useState(false)
   const [registered, setRegistered] = useState(null)
-  const { data: panel } = useApi('/api/admin/pufferpanel')
+  const canCreate = useCan()('servers.create')
+  const { data: panel } = useApi(canCreate ? '/api/admin/pufferpanel' : null)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState(null)
 
@@ -30,6 +31,7 @@ export default function Servers() {
     <div className="page">
       <PageHead
         actions={
+          canCreate &&
           !registering && (
             <div className="button-row">
               {panel?.configured && (
@@ -61,7 +63,9 @@ export default function Servers() {
         }
       >
         <h1>Servers</h1>
-        <p className="muted">Each server runs the WTC Lodestone mod with its own token.</p>
+        <p className="muted">
+          Each server runs the WTC Lodestone mod with its own token.{!canCreate && " You don't have permission to add one."}
+        </p>
       </PageHead>
 
       {registered && (
@@ -118,7 +122,9 @@ export default function Servers() {
       <ErrorNote>{error}</ErrorNote>
 
       {servers?.length === 0 && !registering && (
-        <EmptyState title="No servers yet">Register your first server to get the token its mod needs.</EmptyState>
+        <EmptyState title="No servers yet">
+          {canCreate ? 'Register your first server to get the token its mod needs.' : 'An admin who can add servers needs to register the first one.'}
+        </EmptyState>
       )}
 
       {servers?.length > 0 && (

@@ -70,6 +70,10 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   if (!response.ok) {
     const error = await response.json().catch(() => null)
+    // a refusal by rank says why; one for a missing permission only says "Forbidden"
+    if (response.status === 403 && (!error?.message || error.message === 'Forbidden')) {
+      throw new Error("You don't have permission to do that.")
+    }
     throw new Error(error?.message || `Request failed (HTTP ${response.status}).`)
   }
   return response.status === 204 ? null : response.json()

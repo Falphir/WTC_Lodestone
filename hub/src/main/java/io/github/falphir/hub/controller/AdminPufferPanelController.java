@@ -15,6 +15,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,6 +44,7 @@ public class AdminPufferPanelController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('servers.create')")
     @Operation(summary = "PufferPanel connection",
             description = "Whether the hub is set up to reach PufferPanel, and if so whether it can sign in and list servers "
                     + "right now. Always 200: a failure is reported in `error`, not as an error response.")
@@ -56,6 +58,7 @@ public class AdminPufferPanelController {
     }
 
     @GetMapping("/servers")
+    @PreAuthorize("hasAnyAuthority('servers.create', 'servers.edit')")
     @Operation(summary = "PufferPanel servers",
             description = "Every server the hub's PufferPanel client can see, each with the hub server it's linked to (null if none). "
                     + "Empty when PufferPanel isn't configured; 502 if it is but can't be reached.")
@@ -74,6 +77,7 @@ public class AdminPufferPanelController {
     }
 
     @GetMapping("/templates")
+    @PreAuthorize("hasAuthority('servers.create')")
     @Operation(summary = "PufferPanel templates", description = "What a new server can be created from: each template's name and display name.")
     public List<TemplateSummary> templates() {
         return provisioning.templates().stream()
@@ -85,6 +89,7 @@ public class AdminPufferPanelController {
     public record TemplateSummary(String name, String display) {}
 
     @GetMapping("/templates/{name}")
+    @PreAuthorize("hasAuthority('servers.create')")
     @Operation(summary = "A PufferPanel template's settings",
             description = "The settings a server made from this template takes (memory, port, versions... whatever the template defines), "
                     + "with its defaults. Internal settings are left out.")
@@ -93,6 +98,7 @@ public class AdminPufferPanelController {
     }
 
     @GetMapping("/nodes")
+    @PreAuthorize("hasAuthority('servers.create')")
     @Operation(summary = "PufferPanel nodes", description = "Where a new server can run.")
     public List<NodeView> nodes() {
         return provisioning.nodes().stream()
@@ -103,6 +109,7 @@ public class AdminPufferPanelController {
     public record NodeView(int id, String name) {}
 
     @PostMapping("/servers")
+    @PreAuthorize("hasAuthority('servers.create')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a server on PufferPanel and register it on the hub",
             description = "Creates the PufferPanel server from a template with the chosen settings, registers it on the hub linked to it, "

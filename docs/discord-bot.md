@@ -6,8 +6,9 @@ How the bot authenticates, why it keeps no state of its own, and the reasoning b
 
 **`discord/` is a separate process,** not a Gradle module.
 
-**It authenticates as an ordinary hub admin.** There's no `ROLE_BOT` or other new hub auth scheme.
+**It authenticates as an ordinary hub admin.** There's no separate auth scheme for it.
 - **The account** is seeded through the same `lodestone.admins` mechanism as any dashboard admin: a `discord-bot` entry next to `admin` in `hub/src/main/resources/application.yaml`.
+- **What it may do** comes from its role, Bot: `servers.view`, `whitelist.manage`, `bans.manage`, `applications.review` and `discord.manage`. That covers every call in `discord/src/hub.js` and nothing else. Taking one away breaks the commands that use it, and a new call to another endpoint may need a permission added to the role. `PermissionEnforcementTest` makes the same calls with the role's permissions, so add a new call there too. See `docs/hub-auth.md`.
 - **Signing in:** it signs in at `POST /api/auth/token` with that account's username and password, and uses the resulting JWT as a Bearer token against `/api/admin/**` (`discord/src/hub.js`).
 
 **It never talks to game servers.** The hub's `WhitelistedPlayer` table is the only whitelist source of truth, applied to each server by the mod's poll-sync.
