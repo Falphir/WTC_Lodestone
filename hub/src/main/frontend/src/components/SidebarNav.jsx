@@ -2,17 +2,6 @@ import { currentAdmin, signOut } from '../api'
 import { BrandLogo } from './ui/BrandLogo'
 import { Icon } from './ui/Icon'
 
-const NAV = [
-  { path: '', label: 'Overview', icon: 'overview' },
-  { path: 'servers', label: 'Servers', icon: 'servers' },
-  { path: 'whitelist', label: 'Whitelist', icon: 'whitelist' },
-  { path: 'bans', label: 'Bans', icon: 'bans' },
-  { path: 'applications', label: 'Applications', icon: 'applications' },
-  { path: 'admins', label: 'Admins', icon: 'admins' },
-  { path: 'history', label: 'History', icon: 'history' },
-  { path: 'config', label: 'Configuration', icon: 'settings' },
-]
-
 const THEMES = [
   { value: 'system', label: 'Match system', icon: 'system' },
   { value: 'light', label: 'Light', icon: 'sun' },
@@ -20,8 +9,9 @@ const THEMES = [
 ]
 
 /** The sidebar's content -- rendered once as App's static desktop column, and again (with a close
- * button) inside its mobile nav drawer, since a <dialog> can't just be the same DOM node moved. */
-export function SidebarNav({ section, live, theme, setTheme, onClose }) {
+ * button) inside its mobile nav drawer, since a <dialog> can't just be the same DOM node moved.
+ * `pages` is only the ones the signed-in admin may open. */
+export function SidebarNav({ pages, section, live, theme, setTheme, onClose }) {
   const themeNow = THEMES.find((t) => t.value === theme) ?? THEMES[0]
   const nextTheme = THEMES[(THEMES.indexOf(themeNow) + 1) % THEMES.length]
   const themeLabel = `Theme: ${themeNow.label}. Switch to ${nextTheme.label.toLowerCase()}.`
@@ -40,7 +30,7 @@ export function SidebarNav({ section, live, theme, setTheme, onClose }) {
       </div>
 
       <nav className="nav" aria-label="Main">
-        {NAV.map((item) => (
+        {pages.map((item) => (
           <a
             key={item.label}
             href={`#/${item.path}`}
