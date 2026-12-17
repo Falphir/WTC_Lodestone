@@ -45,7 +45,7 @@ All but Owner can be changed, so treat that as the starting point only.
 **`admins.manage` reaches downwards only.** `AdminHierarchy` holds the rules, and both services ask it:
 - Your rank is your highest role's. An account with no role ranks last.
 - You manage only accounts and roles ranked below you, passwords included. Owners also manage each other.
-- You can't give a permission you don't have, through a role or an exception.
+- You can't give a permission you don't have, through a role or an exception. Nor can you set the password of an account that has one, since you could then sign in as it.
 - You can't change your own roles, exceptions or enabled state, or delete yourself.
 - The last Owner who can sign in can't be demoted, disabled or deleted.
 - A role someone still has can't be deleted.

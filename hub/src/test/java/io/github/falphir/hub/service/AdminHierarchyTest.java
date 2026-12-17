@@ -104,6 +104,20 @@ class AdminHierarchyTest {
         assertThat(power.getPermissions()).isEmpty();
     }
 
+    /** Or they could sign in as the account and use what they weren't given. */
+    @Test
+    void cannotSetThePasswordOfAnAccountThatCanDoMore() {
+        signIn(owner);
+        users.update(helper.getId(), patch(null, null, null, Map.of("servers.power", true)));
+        signIn(lead);
+
+        refused(403, () -> users.update(helper.getId(), patch("taken-over", null, null, null)));
+        // everything else about it is still theirs to manage, and without that permission so is the password
+        users.update(helper.getId(), patch(null, false, null, null));
+        users.update(helper.getId(), patch("new-password", null, null, Map.of()));
+        assertThat(helper.effectivePermissions()).containsExactly(Permission.BANS_MANAGE);
+    }
+
     @Test
     void nobodyChangesTheirOwnAccess() {
         for (AdminUser self : List.of(lead, owner)) {

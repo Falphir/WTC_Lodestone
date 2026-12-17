@@ -111,7 +111,9 @@ public class AdminUserService {
         Set<AdminRole> rolesAfter = patch.roleIds() == null ? rolesBefore : rolesById(patch.roleIds());
         Map<Permission, Boolean> overrides = patch.overrides() == null ? admin.getOverrides() : overrides(patch.overrides());
         actor.requireAssign(difference(rolesBefore, rolesAfter));
-        actor.requireGrant(admin.effectivePermissions(), AdminUser.effectivePermissions(rolesAfter, overrides));
+        Set<Permission> permissionsAfter = AdminUser.effectivePermissions(rolesAfter, overrides);
+        actor.requireGrant(admin.effectivePermissions(), permissionsAfter);
+        if (patch.password() != null) actor.requireSetPassword(permissionsAfter);
         if (Boolean.FALSE.equals(patch.enabled()) || rolesAfter.stream().noneMatch(AdminRole::isOwner)) {
             requireAnotherOwner(admin);
         }

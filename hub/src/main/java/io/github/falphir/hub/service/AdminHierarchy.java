@@ -85,13 +85,22 @@ public class AdminHierarchy {
 
         /** Going from {@code before} to {@code after} mustn't add a permission the actor lacks. */
         void requireGrant(Set<Permission> before, Set<Permission> after) {
+            Set<Permission> added = EnumSet.copyOf(after);
+            added.removeAll(before);
+            requireHeld(added, "You can't give a permission you don't have: ");
+        }
+
+        /** Whoever sets an account's password can sign in as it, so it mustn't do anything they can't. */
+        void requireSetPassword(Set<Permission> accountPermissions) {
+            requireHeld(accountPermissions, "You can't change the password of an account with a permission you don't have: ");
+        }
+
+        private void requireHeld(Set<Permission> permissions, String refusal) {
             if (user == null) return;
-            Set<Permission> beyond = EnumSet.copyOf(after);
-            beyond.removeAll(before);
+            Set<Permission> beyond = EnumSet.copyOf(permissions);
             beyond.removeAll(user.effectivePermissions());
             if (!beyond.isEmpty()) {
-                throw forbidden("You can't give a permission you don't have: "
-                        + beyond.stream().map(Permission::key).collect(Collectors.joining(", ")));
+                throw forbidden(refusal + beyond.stream().map(Permission::key).collect(Collectors.joining(", ")));
             }
         }
 
