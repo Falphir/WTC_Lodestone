@@ -2,6 +2,7 @@ package io.github.falphir.hub.entity;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -87,16 +88,33 @@ public class AdminUser {
         return roles.stream().anyMatch(AdminRole::isOwner);
     }
 
-    /** The roles' permissions, plus what's granted, minus what's revoked. An Owner has them all regardless. */
+    /** The position of its highest role, so lower is higher; last of all without one. */
+    public int rank() {
+        return roles.stream().mapToInt(AdminRole::getPosition).min().orElse(Integer.MAX_VALUE);
+    }
+
     public Set<Permission> effectivePermissions() {
-        if (isOwner()) return EnumSet.allOf(Permission.class);
+        return effectivePermissions(roles, getOverrides());
+    }
+
+    /** The roles' permissions, plus what's granted, minus what's revoked. An Owner has them all regardless. */
+    public static Set<Permission> effectivePermissions(Collection<AdminRole> roles, Map<Permission, Boolean> overrides) {
+        if (roles.stream().anyMatch(AdminRole::isOwner)) return EnumSet.allOf(Permission.class);
         Set<Permission> effective = EnumSet.noneOf(Permission.class);
         roles.forEach(role -> effective.addAll(role.getPermissions()));
-        overrides.forEach((key, granted) -> Permission.of(key).ifPresent(p -> {
-            if (granted) effective.add(p);
-            else effective.remove(p);
-        }));
+        overrides.forEach((permission, granted) -> {
+            if (granted) effective.add(permission);
+            else effective.remove(permission);
+        });
         return effective;
+    }
+
+    public Set<AdminRole> getRoles() { return Set.copyOf(roles); }
+
+    public Map<Permission, Boolean> getOverrides() {
+        Map<Permission, Boolean> known = new EnumMap<>(Permission.class);
+        overrides.forEach((key, granted) -> Permission.of(key).ifPresent(p -> known.put(p, granted)));
+        return known;
     }
 
     public Long getId() { return id; }

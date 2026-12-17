@@ -49,6 +49,16 @@ public class AdminRole {
         permissions.forEach(p -> this.permissions.add(p.key()));
     }
 
+    public void change(String name, Set<Permission> permissions) {
+        this.name = name;
+        this.permissions.clear();
+        permissions.forEach(p -> this.permissions.add(p.key()));
+    }
+
+    public void setPosition(int position) {
+        this.position = position;
+    }
+
     public Set<Permission> getPermissions() {
         if (owner) return EnumSet.allOf(Permission.class);
         Set<Permission> known = EnumSet.noneOf(Permission.class);

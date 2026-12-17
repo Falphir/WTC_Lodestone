@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.falphir.hub.TestRoles;
 import io.github.falphir.hub.service.AdminUserService;
 import io.github.falphir.hub.service.ServerService;
 
@@ -32,7 +33,7 @@ class AuthControllerTest {
 
     @Test
     void passwordGetsTokenThatOpensAdminApiButCannotRenewItself() throws Exception {
-        admins.create("jwt-tester", "jwt-tester-password");
+        admins.create("jwt-tester", "jwt-tester-password", TestRoles.OWNER);
 
         String body = mvc.perform(post("/api/auth/token").with(basic("jwt-tester", "jwt-tester-password")))
                 .andExpect(status().isOk())

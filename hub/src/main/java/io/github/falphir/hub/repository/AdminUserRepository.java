@@ -11,5 +11,7 @@ public interface AdminUserRepository extends JpaRepository<AdminUser, Long> {
 
     boolean existsByUsername(String username);
 
-    long countByEnabledTrueAndIdNot(Long id);
+    boolean existsByEnabledTrueAndIdNotAndRolesOwnerTrue(Long id);
+
+    long countByRolesId(Long roleId);
 }

@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.falphir.hub.TestRoles;
 import io.github.falphir.hub.service.AdminUserService;
 import io.github.falphir.hub.service.PufferPanelClient;
 import io.github.falphir.hub.service.PufferPanelClient.PanelServer;
@@ -58,7 +59,7 @@ class PufferPanelLinkTest {
         when(panel.listServers()).thenReturn(List.of(
                 new PanelServer(GENESIS, "Genesis", 1, null, 25565, "minecraft-java"),
                 new PanelServer(SKYBLOCK, "Skyblock", 1, null, 25566, "minecraft-java")));
-        admins.create("panel-link-tester", "panel-link-tester-password");
+        admins.create("panel-link-tester", "panel-link-tester-password", TestRoles.OWNER);
         String body = mvc.perform(post("/api/auth/token").with(httpBasic("panel-link-tester", "panel-link-tester-password")))
                 .andReturn().getResponse().getContentAsString();
         admin = "Bearer " + JsonPath.read(body, "$.token");

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.falphir.hub.TestRoles;
 import io.github.falphir.hub.service.AdminUserService;
 
 /** The decision endpoint as the dashboard calls it: JSON in, answers back out as an object. */
@@ -56,7 +57,7 @@ class ApplicationDecisionTest {
     }
 
     private String adminToken() throws Exception {
-        admins.create("app-tester", "app-tester-password");
+        admins.create("app-tester", "app-tester-password", TestRoles.OWNER);
         String body = mvc.perform(post("/api/auth/token").with(httpBasic("app-tester", "app-tester-password")))
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.token");
