@@ -139,9 +139,15 @@ lodestone:
       password: ${LODESTONE_ADMIN_PASSWORD:admin}
     - username: discord-bot
       password: ${LODESTONE_BOT_PASSWORD:bot}
+      role: Bot
 ```
 Then set `HUB_USERNAME=discord-bot` / `HUB_PASSWORD=<that password>` in `.env`. The bot signs in
 at `/api/auth/token` exactly like a dashboard user and uses the resulting JWT as a Bearer token.
+
+The **Bot** role has only the permissions the bot needs. Leave `role` out and the account is created as an
+Owner, which can do everything. If your bot's account already existed under another name when the hub was
+upgraded to roles, it's an Owner too: give it the Bot role instead on the dashboard's **Admins** page. If
+commands that used to work start failing, check there that it still has that role.
 
 ### Discord Developer Portal
 
