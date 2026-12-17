@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +28,7 @@ public class AdminServerPowerController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('servers.view')")
     @Operation(summary = "A server's PufferPanel process state",
             description = "Whether the linked PufferPanel server is running, and whether a restart is under way. "
                     + "409 if the server isn't linked to PufferPanel, 503 if PufferPanel isn't configured.")
@@ -35,6 +37,7 @@ public class AdminServerPowerController {
     }
 
     @PostMapping("/{action}")
+    @PreAuthorize("hasAuthority('servers.power')")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Start, stop, restart or kill a server on PufferPanel",
             description = "`action` is start, stop, restart or kill. The panel acts in the background, so this answers "

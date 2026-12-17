@@ -21,6 +21,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -36,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Admin", description = "Staff-only management endpoints")
 @SecurityRequirement(name = "adminLogin")
 @SecurityRequirement(name = "adminToken")
+@PreAuthorize("hasAuthority('admins.manage')")
 public class AdminUserController {
 
     private final AdminUserService adminUsers;

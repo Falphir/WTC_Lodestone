@@ -13,6 +13,7 @@ import io.github.falphir.hub.service.ServerService;
 import io.github.falphir.hub.service.WhitelistService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -57,6 +58,7 @@ public class AdminServerController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('servers.view')")
     @Operation(summary = "List servers", description = "All registered servers, each with its most recent heartbeat (null if none yet).")
     public List<ServerView> list() {
         String whitelistVersion = whitelistService.version();
@@ -136,6 +138,7 @@ public class AdminServerController {
     public record BanSyncView(Boolean enabled, Instant syncedAt, boolean current) {}
 
     @PostMapping
+    @PreAuthorize("hasAuthority('servers.create')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Register a game server",
             description = "Creates a server and returns its token. The token is shown only once. The public "
@@ -172,6 +175,7 @@ public class AdminServerController {
             @Pattern(regexp = "[A-Za-z0-9]{0,8}", message = "not a PufferPanel server id") String pufferpanelId) {}
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('servers.edit')")
     @Operation(summary = "Edit a server",
             description = "Only non-null fields are changed, so a lone `published` publishes or hides a server. "
                     + "Changing the id also needs a matching update to serverId in that server's mod config.")
@@ -212,6 +216,7 @@ public class AdminServerController {
             @Min(0) Long motdTemplateId) {}
 
     @PostMapping("/{id}/reset-token")
+    @PreAuthorize("hasAuthority('servers.edit')")
     @Operation(summary = "Reset a server's token",
             description = "Generates a new token and invalidates the old one immediately. The token is shown only once.")
     public ServerService.RegisteredServer resetToken(@PathVariable String id) {
@@ -219,6 +224,7 @@ public class AdminServerController {
     }
 
     @GetMapping("/{id}/heartbeats")
+    @PreAuthorize("hasAuthority('servers.view')")
     @Operation(summary = "Server heartbeat history", description = "Heartbeats from the last `hours` hours (1-168), most recent first.")
     public List<HeartbeatView> heartbeats(@PathVariable String id, @RequestParam(defaultValue = "24") @Min(1) @Max(168) int hours) {
         Instant since = Instant.now().minus(Duration.ofHours(hours));
@@ -237,6 +243,7 @@ public class AdminServerController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('servers.delete')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Remove a server",
             description = "Also deletes its heartbeat history. It stops being able to authenticate immediately. With "
