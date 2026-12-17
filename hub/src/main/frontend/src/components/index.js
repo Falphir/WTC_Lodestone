@@ -9,6 +9,7 @@
 //   whitelist/ the network whitelist: its players and the kick message
 //   bans/    the network ban list
 //   motd/    the network MOTDs servers pick from
+//   admins/  the roles, and what one admin can do
 //
 // SidebarNav stays loose: it's the app shell's own nav -- it reads the signed-in admin and the
 // current route -- so it belongs to App.jsx, not to a reusable group of one.
@@ -52,6 +53,9 @@ export { ServerTabBar } from './server/ServerTabBar'
 export { StatusBadge } from './server/StatusBadge'
 export { SyncPanel } from './server/SyncPanel'
 export { TokenNotice } from './server/TokenNotice'
+
+export { AccessDialog } from './admins/AccessDialog'
+export { RolesPanel } from './admins/RolesPanel'
 
 export { ApplicationDetail } from './applications/ApplicationDetail'
 export { ApplicationTable } from './applications/ApplicationTable'
