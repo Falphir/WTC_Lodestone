@@ -6,6 +6,8 @@ import {
   EmptyState,
   ErrorNote,
   Icon,
+  MaintenanceButton,
+  MaintenanceNotice,
   ModpackSetupNote,
   OnlinePlayers,
   PageHead,
@@ -22,7 +24,7 @@ import {
   StatusBadge,
   TokenNotice,
 } from '../components'
-import { statusOf } from '../format'
+import { statusOf, unsupported } from '../format'
 import { useAction, useApi, useCan, useHubInfo } from '../hooks'
 import { navigate } from '../navigate'
 
@@ -101,12 +103,26 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
   }
 
   const latest = server?.latest
+  const maintenancePath = `/api/admin/servers/${encodeURIComponent(id)}/maintenance`
+  // the hub still changes the status and MOTD for an older mod; it just can't turn players away
+  const maintenanceWarning = server && unsupported(server, 'maintenance')
 
   return (
     <div className="page page-with-tabs">
       <BackLink />
 
-      <PageHead actions={server?.pufferpanelId && <ServerPower server={server} />}>
+      <PageHead
+        actions={
+          server && (
+            <div className="head-actions">
+              {!server.maintenance?.own && (
+                <MaintenanceButton subject={server.name} path={maintenancePath} warning={maintenanceWarning} onChanged={reloadServers} />
+              )}
+              {server.pufferpanelId && <ServerPower server={server} />}
+            </div>
+          )
+        }
+      >
         <div className="cell-server">
           {server?.listing.iconUrl && <img src={server.listing.iconUrl} alt="" className="server-icon" />}
           <div>
@@ -133,6 +149,25 @@ export default function ServerDetail({ id, tab: tabFromRoute }) {
 
       <ErrorNote>{serversError}</ErrorNote>
       <ModpackSetupNote setup={server?.modpackSetup} />
+      {server && (
+        <MaintenanceNotice
+          subject={server.name}
+          path={maintenancePath}
+          current={server.maintenance?.own}
+          warning={maintenanceWarning}
+          note={server.maintenance?.network && "The whole network is in maintenance too, so ending this one leaves it in the network's."}
+          onChanged={reloadServers}
+        />
+      )}
+      {server?.maintenance?.network && !server.maintenance.own && (
+        <p className="maintenance-notice">
+          <Icon name="maintenance" />
+          <span>
+            The whole network is in maintenance, so {server.name} is too. It's changed on the <a href="/">Overview</a>.
+            {maintenanceWarning && ` ${maintenanceWarning}`}
+          </span>
+        </p>
+      )}
 
       {server && tab === 'stats' && (
         <>

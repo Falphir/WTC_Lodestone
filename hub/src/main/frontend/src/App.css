@@ -587,6 +587,10 @@
   --rail: var(--crit);
 }
 
+.network .server[data-status='maintenance'] {
+  --rail: var(--warn);
+}
+
 .network .server[data-status='never'],
 .network .server[data-status='disabled'] {
   --rail: var(--line-strong);
@@ -2208,4 +2212,49 @@ button.modpack-card:disabled {
   to {
     background-position: -100% 0;
   }
+}
+
+/* Maintenance on a server or the network: on while it lasts, so it's tinted, but bordered all round
+   rather than given a stripe, and the Maintenance badge beside the name carries the state in words too. */
+.maintenance-notice {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warn) 9%, var(--surface));
+}
+
+.maintenance-notice > svg {
+  margin-top: 3px;
+  color: var(--warn-ink);
+}
+
+.maintenance-notice > div:not(.button-row) {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.maintenance-notice > span {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.maintenance-notice > .button-row {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+/* the server page's header can hold the Maintenance button and the power controls side by side */
+.head-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }

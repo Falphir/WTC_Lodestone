@@ -39,6 +39,7 @@ export { PlayerHead } from './player/PlayerHead'
 export { CreateServerDialog } from './server/CreateServerDialog'
 export { HeartbeatTable } from './server/HeartbeatTable'
 export { ListingFields } from './server/ListingFields'
+export { MaintenanceButton, MaintenanceNotice } from './server/Maintenance'
 export { ModpackSetupNote } from './server/ModpackSetupNote'
 export { ServerMotd } from './server/ServerMotd'
 

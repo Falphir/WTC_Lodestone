@@ -67,6 +67,11 @@ export function MotdPanel() {
                 <span className="motd-title">
                   <strong>{motd.name}</strong>
                   {motd.isDefault && <Badge tone="good">Default</Badge>}
+                  {motd.isMaintenance && (
+                    <Badge tone="warn" title="Shown by every server in maintenance, in place of its own">
+                      Maintenance
+                    </Badge>
+                  )}
                   <small className="muted">
                     {motd.usedBy.length > 0 ? `Used by ${plural(motd.usedBy.length, 'server')}` : 'Not used yet'}
                   </small>
@@ -84,6 +89,16 @@ export function MotdPanel() {
                     Make default
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => (await api(`/api/admin/motds/${motd.id}/maintenance`, { method: motd.isMaintenance ? 'DELETE' : 'PUT' }), null))
+                  }
+                >
+                  {motd.isMaintenance ? 'Stop using for maintenance' : 'Use for maintenance'}
+                </button>
                 <button type="button" className="button" onClick={() => setEditing(motd)}>
                   <Icon name="edit" />
                   Edit
