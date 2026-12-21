@@ -196,7 +196,8 @@ public class MaintenanceService {
         return servers.findById(serverId).filter(s -> s.supports(CAPABILITY)).map(s -> {
             Maintenance next = upcomingFor(s);
             if (next == null) return new ForMod(screenFor(s), null, null);
-            long seconds = Math.max(1, Duration.between(Instant.now(), next.getSince()).toSeconds());
+            // rounded up: 59.9 seconds away is "in 60 seconds", not 59
+            long seconds = Math.max(1, (Duration.between(Instant.now(), next.getSince()).toMillis() + 999) / 1000);
             return new ForMod(null, screen(s.getName(), next.getMessage(), next.getUntil()), seconds);
         }).orElse(ForMod.NONE);
     }

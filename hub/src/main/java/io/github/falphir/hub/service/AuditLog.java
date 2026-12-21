@@ -73,7 +73,10 @@ public class AuditLog {
                 ? "system" : cut(auth.getName(), 64);
     }
 
-    /** Taken as given: only an admin can send it, and the row still names that admin as the actor. */
+    /**
+     * Taken as given: only an admin or a server can send it, and the row still names that admin or server as the
+     * actor. The bot names a Discord staff member; the mod, the player who ran /maintenance.
+     */
     private static String via() {
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)) return null;
         String header = request.getRequest().getHeader(ON_BEHALF_OF);

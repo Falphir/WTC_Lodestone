@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -162,6 +163,51 @@ public final class HubClient {
         Lodestone.LOGGER.info("In maintenance: only ops can join ({} kicked)", kicked);
     }
 
+    /** Seconds until planned maintenance starts, rounded up; -1 when none is coming. */
+    public static long maintenanceStartsInSeconds() {
+        Upcoming next = upcoming;
+        return next == null ? -1 : Math.max(0, (next.startsAtMillis() - System.currentTimeMillis() + 999) / 1000);
+    }
+
+    /**
+     * The mod's /maintenance start (PUT, with {@code body}) and end (DELETE). The hub answers as the maintenance
+     * poll does, so the countdown or the kicks follow at once. Completes with null when the hub took it, or with
+     * why not, to tell whoever ran the command. {@code by} names them in the hub's history.
+     */
+    public static CompletableFuture<String> commandMaintenance(String method, JsonObject body, String by) {
+        if (!LodestoneConfig.enabled() || !LodestoneConfig.isReady()) {
+            return CompletableFuture.completedFuture("This server isn't connected to the WTC Lodestone hub.");
+        }
+        String url = baseUrl() + "/api/bridge/maintenance";
+        if (LodestoneConfig.dryRun()) {
+            Lodestone.LOGGER.info("[dry run] Would {} maintenance at {} for {}", method, url, by);
+            return CompletableFuture.completedFuture("Dry run: nothing was sent to the hub.");
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer " + LodestoneConfig.token())
+                .header("X-Lodestone-On-Behalf-Of", by)
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+        return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    int status = response.statusCode();
+                    if (status == 200) {
+                        readMessages(JsonParser.parseString(response.body()).getAsJsonObject());
+                        return (String) null;
+                    }
+                    if (status == 404 || status == 405) return "The hub is too old for this; use the dashboard.";
+                    if (status == 401 || status == 403) return "The hub refused this server's token. Check 'token' in the config.";
+                    Lodestone.LOGGER.warn("WTC Lodestone hub refused /maintenance (HTTP {}): {}", status, response.body());
+                    return "The hub refused it (HTTP " + status + ").";
+                })
+                .exceptionally(error -> {
+                    Lodestone.LOGGER.warn("WTC Lodestone could not reach the hub for /maintenance: {}", error.getMessage());
+                    return "Couldn't reach the hub. Nothing changed.";
+                });
+    }
+
     /** Maintenance the hub has scheduled: the screen it will use, and when it starts by this server's clock. */
     private record Upcoming(String screen, long startsAtMillis) {}
 
@@ -174,6 +220,7 @@ public final class HubClient {
     /** The start being counted down to, and the next warning in WARN_AT. Server thread only. */
     private static long countingTo = 0;
     private static int nextWarning = 0;
+    private static boolean saidStarted = false;
 
     /**
      * Counts players down to scheduled maintenance in chat, and at zero puts it in place itself, so non-ops are
@@ -183,7 +230,9 @@ public final class HubClient {
         Upcoming next = upcoming;
         long now = System.currentTimeMillis();
         if (next == null) {
+            // the countdown went away: cancelled, or started by the hub's word a moment before this clock got there
             if (countingTo != 0 && hubMaintenance == null) announce(server, "§aMaintenance was cancelled. Carry on!");
+            else if (countingTo != 0 && !saidStarted) announce(server, "§eThis server is now in maintenance.");
             countingTo = 0;
             return;
         }
@@ -193,15 +242,19 @@ public final class HubClient {
         if (countingTo == 0 || Math.abs(next.startsAtMillis() - countingTo) > 3000) {
             countingTo = next.startsAtMillis();
             nextWarning = 0;
+            saidStarted = false;
             while (nextWarning < WARN_AT.length && WARN_AT[nextWarning] >= left) nextWarning++;
-            // said as the step it rounds up to, "1 minute" rather than "59 seconds"; past the first step, as is
-            long said = nextWarning > 0 ? WARN_AT[nextWarning - 1] : left;
+            // rounded up to a whole minute, or 5 seconds under one: by the time it's heard a second or so has gone,
+            // and "1 minute" was meant, not "59 seconds"
+            long said = left >= 50 ? (left + 59) / 60 * 60 : left >= 10 ? (left + 4) / 5 * 5 : left;
             if (left > 0) announce(server, "§eThis server goes into maintenance in " + span(said) + ".");
             return;
         }
         countingTo = next.startsAtMillis();
         if (left <= 0) {
             if (hubMaintenance == null) hubMaintenance = next.screen();
+            if (!saidStarted) announce(server, "§eThis server is now in maintenance.");
+            saidStarted = true;
             return;
         }
         if (nextWarning < WARN_AT.length && left <= WARN_AT[nextWarning]) {
@@ -214,7 +267,7 @@ public final class HubClient {
         server.getPlayerList().broadcastSystemMessage(Component.literal("§6[Maintenance] " + text), false);
     }
 
-    private static String span(long seconds) {
+    static String span(long seconds) {
         if (seconds >= 3600 && seconds % 3600 == 0) return seconds == 3600 ? "1 hour" : seconds / 3600 + " hours";
         if (seconds >= 60) {
             long minutes = Math.round(seconds / 60.0);

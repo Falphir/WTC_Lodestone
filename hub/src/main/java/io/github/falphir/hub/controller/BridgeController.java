@@ -6,8 +6,10 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +27,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -120,11 +123,41 @@ public class BridgeController {
                     + "within seconds rather than at its next heartbeat. While maintenance is upcoming, says when it starts and what "
                     + "players will be told, so the mod can count them down and turn them away on time by itself.")
     public MaintenanceResponse maintenance(Authentication authentication) {
-        maintenance.heard(authentication.getName());
-        MaintenanceService.ForMod state = maintenance.forMod(authentication.getName());
-        return new MaintenanceResponse(motds.renderFor(authentication.getName()), state.screen(), state.upcoming(),
-                state.startsInSeconds());
+        return maintenanceFor(authentication.getName());
     }
+
+    @PutMapping("/maintenance")
+    @Operation(summary = "Start maintenance from in game",
+            description = "The mod's /maintenance start: puts this server, and only this one, into maintenance now or in "
+                    + "startsInSeconds. The player who ran it comes in the X-Lodestone-On-Behalf-Of header, for the history. "
+                    + "Answers as the poll does, so the countdown starts at once.")
+    public MaintenanceResponse startMaintenance(Authentication authentication, @Valid @RequestBody CommandMaintenanceRequest request) {
+        long seconds = request.startsInSeconds() == null ? 0 : request.startsInSeconds();
+        maintenance.start(authentication.getName(), request.message(), null, Instant.now().plusSeconds(seconds));
+        return maintenanceFor(authentication.getName());
+    }
+
+    @DeleteMapping("/maintenance")
+    @Operation(summary = "End maintenance from in game",
+            description = "The mod's /maintenance end: ends this server's own maintenance, or cancels it before it starts. "
+                    + "The network's, if on, stays on. Answers as the poll does.")
+    public MaintenanceResponse endMaintenance(Authentication authentication) {
+        maintenance.end(authentication.getName());
+        return maintenanceFor(authentication.getName());
+    }
+
+    /** What the poll answers; the server hears of whatever is planned as it reads it. */
+    private MaintenanceResponse maintenanceFor(String serverId) {
+        maintenance.heard(serverId);
+        MaintenanceService.ForMod state = maintenance.forMod(serverId);
+        return new MaintenanceResponse(motds.renderFor(serverId), state.screen(), state.upcoming(), state.startsInSeconds());
+    }
+
+    /**
+     * @param message         as on the dashboard; optional
+     * @param startsInSeconds 0 or null: now. At most 48 hours
+     */
+    public record CommandMaintenanceRequest(@Size(max = 500) String message, @Min(0) @Max(172_800) Long startsInSeconds) {}
 
     /**
      * @param motd                       as in hello
