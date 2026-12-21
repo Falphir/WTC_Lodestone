@@ -25,6 +25,10 @@ public class MotdTemplate {
     @Column(name = "is_default", nullable = false)
     private boolean isDefault;
 
+    /** Shown instead of a server's own pick while it's in maintenance; at most one is. */
+    @Column(name = "is_maintenance", nullable = false)
+    private boolean isMaintenance;
+
     protected MotdTemplate() {
         // required by JPA
     }
@@ -41,4 +45,6 @@ public class MotdTemplate {
     public void setText(String text) { this.text = text; }
     public boolean isDefault() { return isDefault; }
     public void setDefault(boolean isDefault) { this.isDefault = isDefault; }
+    public boolean isMaintenance() { return isMaintenance; }
+    public void setMaintenance(boolean isMaintenance) { this.isMaintenance = isMaintenance; }
 }

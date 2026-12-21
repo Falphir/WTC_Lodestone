@@ -124,12 +124,17 @@ class AuditRecordingTest {
         maintenance.end("audit-srv"); // already off: nothing to record
         maintenance.start(null, null, null);
         maintenance.end(null);
+        long motd = motds.create("audit-mnt-motd", "Down for work").id();
+        motds.setMaintenance(motd, true);
+        motds.setMaintenance(motd, true); // already it: nothing to record
 
         assertThat(rows()).containsExactly(
                 "server.maintenance audit-srv on",
                 "server.maintenance audit-srv off",
                 "network.maintenance network on",
-                "network.maintenance network off");
+                "network.maintenance network off",
+                "motd.create audit-mnt-motd null",
+                "motd.maintenance audit-mnt-motd on");
     }
 
     @Test

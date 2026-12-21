@@ -16,6 +16,15 @@ class MotdServiceTest {
     @Autowired
     private MotdService motds;
 
+    @Autowired
+    private MaintenanceService maintenance;
+
+    @Autowired
+    private ServerService servers;
+
+    @Autowired
+    private io.github.falphir.hub.repository.GameServerRepository serverRows;
+
     @Test
     void fillsInTheListing() {
         assertThat(MotdService.render(WTC, "Greg-E", "0.6.4a", "Genesis"))
@@ -95,5 +104,45 @@ class MotdServiceTest {
 
         assertThat(motds.list()).filteredOn(MotdService.MotdView::isDefault)
                 .extracting(MotdService.MotdView::name).containsExactly("motd-test-b");
+    }
+
+    @Test
+    void aServerInMaintenanceShowsTheMaintenanceMotdAndGoesBackAfterwards() {
+        maintenance.end(null); // a dev database's may be on, and have a maintenance MOTD
+        motds.list().stream().filter(MotdService.MotdView::isMaintenance).forEach(m -> motds.setMaintenance(m.id(), false));
+        var usual = motds.create("motd-test-usual", "Welcome to {name}");
+        var during = motds.create("motd-test-during", "{name} is under maintenance");
+        servers.register("motd-mnt", "Skyblock", new ServerService.Patch(null, null, null, null, null, null, null, null, null, null, usual.id()));
+
+        // no maintenance MOTD yet: maintenance leaves its usual one
+        maintenance.start("motd-mnt", null, null);
+        assertThat(rendered()).isEqualTo("Welcome to Skyblock");
+
+        assertThat(motds.setMaintenance(during.id(), true).isMaintenance()).isTrue();
+        assertThat(rendered()).isEqualTo("Skyblock is under maintenance");
+
+        maintenance.end("motd-mnt");
+        assertThat(rendered()).isEqualTo("Welcome to Skyblock");
+
+        // cleared, it's no longer used even while in maintenance
+        maintenance.start("motd-mnt", null, null);
+        motds.setMaintenance(during.id(), false);
+        assertThat(rendered()).isEqualTo("Welcome to Skyblock");
+    }
+
+    @Test
+    void thereIsOnlyEverOneMaintenanceMotd() {
+        var a = motds.create("motd-test-ma", "a");
+        var b = motds.create("motd-test-mb", "b");
+
+        motds.setMaintenance(a.id(), true);
+        motds.setMaintenance(b.id(), true);
+
+        assertThat(motds.list()).filteredOn(MotdService.MotdView::isMaintenance)
+                .extracting(MotdService.MotdView::name).containsExactly("motd-test-mb");
+    }
+
+    private String rendered() {
+        return motds.renderFor(serverRows.findById("motd-mnt").orElseThrow());
     }
 }
