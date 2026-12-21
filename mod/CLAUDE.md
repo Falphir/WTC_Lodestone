@@ -37,7 +37,7 @@ What the calls carry (heartbeats, whitelist and ban sync, link codes, the MOTD) 
 
 Both plugins are declared once in the root `build.gradle` with `apply false`, so they share a version and a classloader.
 
-**A loader subproject is only an entrypoint** (`NeoForgeLodestone`, `ForgeLodestone`, ~35 lines each). It calls `Lodestone.init(configDir, platform)` once, and forwards server-starting and server-tick (on Forge, `TickEvent.ServerTickEvent` at `Phase.END`).
+**A loader subproject is only an entrypoint** (`NeoForgeLodestone`, `ForgeLodestone`, ~35 lines each). It calls `Lodestone.init(configDir, platform)` once, forwards server-starting and server-tick (on Forge, `TickEvent.ServerTickEvent` at `Phase.END`), and hands `RegisterCommandsEvent`'s dispatcher to `MaintenanceCommand.register`.
 
 **`Lodestone.Platform` is everything that differs per loader:**
 - the mod, Minecraft and loader versions;
@@ -92,8 +92,18 @@ These only show up in its build:
 
 **What it changes:** the injection is at RETURN, and it only rewrites the answer when the reason was the whitelist. So bans, IP bans and a full server keep vanilla's wording. The exception is a network ban, which gets the hub's ban message (`docs/whitelist-and-bans.md`).
 
+**It also refuses non-ops during maintenance:** when vanilla let the player in (null), the server is in maintenance (`HubClient.maintenanceMessage()`) and the player isn't an op, it returns the hub's maintenance screen instead.
+
 **The config value:**
 - Blank (the default) leaves vanilla's message alone.
 - `\n` in the value becomes a line break. `LodestoneConfig` decodes it, since the file is one line per key.
 
 **The hub can override it network-wide, and the message carries the link code:** see `docs/whitelist-and-bans.md`.
+
+## Maintenance
+
+The design, endpoints and timing are in `docs/servers-and-status.md`. What lives where in the mod:
+- **`HubClient`:** the `maintenance` capability; `pollMaintenance` (on the whitelist interval, stopping until the next restart on a 404 from an older hub); `countDownMaintenance` and `applyMaintenance`, both called every tick from `Lodestone.serverTick`; `commandMaintenance`, the command's call to the hub.
+- **State is volatile and written from the HTTP threads:** `hubMaintenance` (the screen while it's on) and `upcoming` (the screen to come, and when). The tick only reads them, except that the countdown puts `upcoming`'s screen in place at zero.
+- **`MaintenanceCommand`:** `/maintenance`, op level 3, this server only. It changes nothing itself: with no hub, it says so.
+- **`MaintenanceTimes`:** parses the command's `30s`/`5m`/`2h`. It's plain Java, apart from the command class, because a unit test can't load Brigadier or Minecraft classes.

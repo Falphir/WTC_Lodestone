@@ -9,6 +9,8 @@ What it does today:
 
 - **Server status** — each server reports players online, TPS, tick time and memory on a timer; the
   hub derives `ONLINE` / `LAGGING` / `OFFLINE` from those heartbeats and keeps a history to chart.
+- **Maintenance** — one server or the whole network, from the dashboard or in game with
+  `/maintenance`: only ops can join, players get a countdown in chat, and the MOTD says so.
 - **Network whitelist** — one list on the hub, mirrored into every server's `whitelist.json`.
 - **Staff dashboard** — React app served by the hub, live-updated over a WebSocket.
 - **History** — every staff change, from the dashboard or the Discord bot, with who made it and when
@@ -166,6 +168,7 @@ What each build supports (its `capabilities`, from `HubClient.CAPABILITIES`):
 | Network bans | `bans` | ✅ | ✅ |
 | Network MOTD | `motd` | ✅ | ✅ |
 | Discord link codes | `linkCodes` | ✅ | ✅ |
+| Maintenance (refusals, countdown, `/maintenance`) | `maintenance` | ✅ | ✅ |
 
 A feature a build doesn't have gets ❌, and a new mod feature adds its row here when it adds its capability.
 
