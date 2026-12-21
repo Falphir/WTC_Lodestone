@@ -139,3 +139,9 @@ test('a server the hub has never heard from shows no status at all', async () =>
   assert.ok(!/Status/.test(cards[0].description), 'NEVER means unknown, not down');
   assert.match(cards[0].description, /play\.example\.com/);
 });
+
+test('a server in maintenance says so rather than looking down', async () => {
+  const { cards } = await render([live('Work', 'MAINTENANCE', { latest: heartbeat({ playerCount: 1 }), online: [] })]);
+
+  assert.match(cards[0].description, /Under maintenance/);
+});

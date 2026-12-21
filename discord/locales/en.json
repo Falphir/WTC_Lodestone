@@ -161,6 +161,7 @@
     "statusOnline": "Online",
     "statusLagging": "Online, running slow",
     "statusOffline": "Offline",
+    "statusMaintenance": "Under maintenance",
     "lineAddress": "> **IP:** `{address}`",
     "lineModpack": "> **Modpack:** {modpack}",
     "lineVersion": "> **Version:** `{version}`",

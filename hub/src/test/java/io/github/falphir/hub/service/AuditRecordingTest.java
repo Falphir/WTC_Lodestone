@@ -41,6 +41,7 @@ class AuditRecordingTest {
     @Autowired private WhitelistService whitelist;
     @Autowired private BanService bans;
     @Autowired private ServerService servers;
+    @Autowired private MaintenanceService maintenance;
     @Autowired private MotdService motds;
     @Autowired private AdminUserService admins;
     @Autowired private AdminRoleService roles;
@@ -110,6 +111,25 @@ class AuditRecordingTest {
                 "server.edit audit-srv name, modpack", // which fields, not their values
                 "server.reset-token audit-srv null",
                 "server.remove audit-srv null");
+    }
+
+    @Test
+    void maintenanceChanges() {
+        maintenance.end(null); // a dev database's may be on
+        servers.register("audit-srv", "Audit", null);
+        entries.deleteAll();
+
+        maintenance.start("audit-srv", "Back soon", null);
+        maintenance.end("audit-srv");
+        maintenance.end("audit-srv"); // already off: nothing to record
+        maintenance.start(null, null, null);
+        maintenance.end(null);
+
+        assertThat(rows()).containsExactly(
+                "server.maintenance audit-srv on",
+                "server.maintenance audit-srv off",
+                "network.maintenance network on",
+                "network.maintenance network off");
     }
 
     @Test

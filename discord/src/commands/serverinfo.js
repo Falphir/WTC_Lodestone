@@ -22,6 +22,7 @@ const STATUS = {
   ONLINE: { icon: 'online', label: 'serverinfo.statusOnline', color: COLORS.success },
   LAGGING: { icon: 'lagging', label: 'serverinfo.statusLagging', color: COLORS.warning },
   OFFLINE: { icon: 'offline', label: 'serverinfo.statusOffline', color: COLORS.danger },
+  MAINTENANCE: { icon: 'maintenance', label: 'serverinfo.statusMaintenance', color: COLORS.warning },
 };
 
 // Status, player count and who's on -- all of it already in the hub's server row, so the card

@@ -17,6 +17,7 @@ import io.github.falphir.hub.entity.NetworkBan;
 import io.github.falphir.hub.entity.WhitelistedPlayer;
 import io.github.falphir.hub.service.BanService;
 import io.github.falphir.hub.service.LinkCodeService;
+import io.github.falphir.hub.service.MaintenanceService;
 import io.github.falphir.hub.service.MotdService;
 import io.github.falphir.hub.service.ServerService;
 import io.github.falphir.hub.service.WhitelistService;
@@ -46,12 +47,14 @@ public class BridgeController {
     private final BanService banService;
     private final LinkCodeService linkCodes;
     private final MotdService motds;
+    private final MaintenanceService maintenance;
     private final long whitelistSyncIntervalSeconds;
 
     public BridgeController(ServerService serverService, WhitelistService whitelistService, BanService banService,
-            LinkCodeService linkCodes, MotdService motds,
+            LinkCodeService linkCodes, MotdService motds, MaintenanceService maintenance,
             @Value("${lodestone.whitelist-sync-interval-seconds:10}") long whitelistSyncIntervalSeconds) {
         this.motds = motds;
+        this.maintenance = maintenance;
         this.serverService = serverService;
         this.whitelistService = whitelistService;
         this.banService = banService;
@@ -62,14 +65,14 @@ public class BridgeController {
     @PostMapping("/hello")
     @Operation(summary = "Server check-in",
             description = "Called by the mod on startup with its versions and settings. Returns how often to send heartbeats and to poll the whitelist, "
-                    + "the network kick message (empty: use the mod config's own), and this server's network MOTD (null: keep its own).")
+                    + "the network kick message (empty: use the mod config's own), this server's network MOTD (null: keep its own), and its maintenance message (null: not in maintenance).")
     public HelloResponse hello(Authentication authentication, @Valid @RequestBody(required = false) HelloRequest request) {
         HelloRequest r = request != null ? request : new HelloRequest(null, null, null, null, null, null, null, null);
         GameServer server = serverService.checkIn(authentication.getName(), r.modVersion(), r.minecraftVersion(), r.loader(),
                 r.loaderVersion(), r.capabilities(), r.syncWhitelist(), r.enforceWhitelist(), r.syncBans());
         return new HelloResponse(server.getId(), server.getName(), "Connected to WTC Lodestone",
                 serverService.heartbeatInterval().toSeconds(), whitelistSyncIntervalSeconds, whitelistService.kickMessage(),
-                banService.message(), motds.renderFor(server));
+                banService.message(), motds.renderFor(server), maintenance.forMod(server.getId()));
     }
 
     public record HelloRequest(
@@ -91,22 +94,25 @@ public class BridgeController {
             /** What a network-banned player is told; {reason} and {expires} are the mod's to fill in. */
             String banMessage,
             /** This server's network MOTD, filled in; null: keep its own. */
-            String motd) {}
+            String motd,
+            /** While it's in maintenance, what non-ops are refused and kicked with; null when it isn't, or its mod can't refuse them. */
+            String maintenance) {}
 
     @PostMapping("/heartbeat")
     @Operation(summary = "Server heartbeat",
-            description = "Called periodically by the mod with the server's current stats. Answers with the network kick message, "
+            description = "Called periodically by the mod with the server's current stats. Answers with the network kick message, MOTD and maintenance message, "
                     + "so a change on the dashboard reaches running servers without waiting for their next restart.")
     public HeartbeatResponse heartbeat(Authentication authentication, @Valid @RequestBody HeartbeatRequest request) {
         List<ServerService.OnlinePlayer> players = request.players() == null ? List.of()
                 : request.players().stream().map(p -> new ServerService.OnlinePlayer(p.uuid(), p.name())).toList();
         serverService.recordHeartbeat(authentication.getName(), request.playerCount(), request.maxPlayers(),
                 request.tps(), request.msptAvg(), request.memoryUsedMb(), request.memoryMaxMb(), players);
-        return new HeartbeatResponse(whitelistService.kickMessage(), banService.message(), motds.renderFor(authentication.getName()));
+        return new HeartbeatResponse(whitelistService.kickMessage(), banService.message(), motds.renderFor(authentication.getName()),
+                maintenance.forMod(authentication.getName()));
     }
 
-    /** Older mods discard the body, so adding to it is safe. {@code motd} null: keep the server's own. */
-    public record HeartbeatResponse(String whitelistMessage, String banMessage, String motd) {}
+    /** Older mods discard the body, so adding to it is safe. {@code motd} null: keep the server's own; {@code maintenance} as in hello. */
+    public record HeartbeatResponse(String whitelistMessage, String banMessage, String motd, String maintenance) {}
 
     public record HeartbeatRequest(
             @Min(0) int playerCount,

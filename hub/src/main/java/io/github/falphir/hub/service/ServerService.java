@@ -40,6 +40,7 @@ public class ServerService {
     private final ApplicationEventPublisher events;
     private final PufferPanelClient panel;
     private final MotdService motds;
+    private final MaintenanceService maintenance;
     private final Duration heartbeatInterval;
 
     /**
@@ -58,11 +59,12 @@ public class ServerService {
     private final AuditLog audit;
 
     public ServerService(GameServerRepository repository, TokenService tokens, ServerHeartbeatRepository heartbeats,
-            ApplicationEventPublisher events, PufferPanelClient panel, MotdService motds, AuditLog audit,
+            ApplicationEventPublisher events, PufferPanelClient panel, MotdService motds, MaintenanceService maintenance, AuditLog audit,
             @Value("${lodestone.heartbeat-interval-seconds:60}") int heartbeatIntervalSeconds) {
         this.audit = audit;
         this.panel = panel;
         this.motds = motds;
+        this.maintenance = maintenance;
         this.repository = repository;
         this.tokens = tokens;
         this.heartbeats = heartbeats;
@@ -331,6 +333,8 @@ public class ServerService {
     /** The one place that decides whether a server is up; the dashboard shows what this says. */
     public ServerStatus status(GameServer server, ServerHeartbeat latest) {
         if (!server.isEnabled()) return ServerStatus.DISABLED;
+        // before OFFLINE: a server taken down for the work is expected to be quiet
+        if (maintenance.isOn(server)) return ServerStatus.MAINTENANCE;
         if (server.getLastSeen() == null) return ServerStatus.NEVER;
         if (server.getLastSeen().isBefore(Instant.now().minus(offlineAfter()))) return ServerStatus.OFFLINE;
         if (latest != null && latest.getTps() < LAGGING_BELOW_TPS) return ServerStatus.LAGGING;
@@ -352,7 +356,7 @@ public class ServerService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown server '" + id + "'"));
     }
 
-    public enum ServerStatus { ONLINE, LAGGING, OFFLINE, NEVER, DISABLED }
+    public enum ServerStatus { ONLINE, LAGGING, OFFLINE, NEVER, MAINTENANCE, DISABLED }
 
     public record RegisteredServer(String id, String name, String token) {}
 }
