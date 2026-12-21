@@ -35,6 +35,9 @@ import net.minecraft.server.players.UserBanListEntry;
  * <p>
  * A network ban gets the network's ban message the same way. Only bans this mod applied (source
  * HubClient.BAN_SOURCE) are rewritten; a ban the server made with /ban keeps vanilla's message.
+ * <p>
+ * While the hub has the server in maintenance, a login vanilla would have let through is refused with the
+ * maintenance message unless the player is an op. Its other refusals keep the handling above.
  */
 @Mixin(PlayerList.class)
 public class PlayerListMixin {
@@ -47,6 +50,12 @@ public class PlayerListMixin {
     private void wtc_lodestone$customLoginMessage(SocketAddress address, GameProfile profile,
             CallbackInfoReturnable<Component> callback) {
         Component reason = callback.getReturnValue();
+        // vanilla let them in, but the server is in maintenance and they aren't one of its ops
+        String maintenance = HubClient.maintenanceMessage();
+        if (reason == null && maintenance != null && !((PlayerList) (Object) this).isOp(profile)) {
+            callback.setReturnValue(Component.literal(maintenance));
+            return;
+        }
         if (reason == null || !(reason.getContents() instanceof TranslatableContents contents)) return;
 
         if (BANNED.equals(contents.getKey())) {

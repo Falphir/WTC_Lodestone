@@ -89,5 +89,6 @@ public final class Lodestone {
             HubClient.syncBans(server);
         }
         HubClient.applyMotd(server);
+        HubClient.applyMaintenance(server);
     }
 }

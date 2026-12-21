@@ -69,7 +69,7 @@ public final class HubClient {
      * What this build can do, sent in hello so the hub and dashboard know which features apply here.
      * A new mod feature adds its entry; the hub keeps names it doesn't know.
      */
-    public static final List<String> CAPABILITIES = List.of("whitelist", "bans", "motd", "linkCodes");
+    public static final List<String> CAPABILITIES = List.of("whitelist", "bans", "motd", "linkCodes", "maintenance");
 
     private HubClient() {}
 
@@ -126,12 +126,53 @@ public final class HubClient {
         appliedMotd = wanted;
     }
 
+    /**
+     * While the hub has this server in maintenance, what non-ops are refused and kicked with (already
+     * decoded); null when it isn't. Written from the HTTP threads, read by the login check and the tick.
+     */
+    private static volatile String hubMaintenance = null;
+
+    /** What {@link #applyMaintenance} last acted on. Server thread only. */
+    private static String appliedMaintenance = null;
+
+    /** The message a non-op is refused with while this server is in maintenance; null when it isn't. */
+    public static String maintenanceMessage() {
+        return hubMaintenance;
+    }
+
+    /**
+     * Kicks every non-op the moment maintenance starts, or its message changes; logins after that are refused
+     * by the login check. Called every tick, so it's only a comparison until something changes. Ops are the
+     * staff: whoever can run the server can still get on it to do the work.
+     */
+    public static void applyMaintenance(MinecraftServer server) {
+        String message = hubMaintenance;
+        if (Objects.equals(message, appliedMaintenance)) return;
+        appliedMaintenance = message;
+        if (message == null) {
+            Lodestone.LOGGER.info("Maintenance over: everyone can join again");
+            return;
+        }
+        int kicked = 0;
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+            if (server.getPlayerList().isOp(player.getGameProfile())) continue;
+            player.connection.disconnect(Component.literal(message));
+            kicked++;
+        }
+        Lodestone.LOGGER.info("In maintenance: only ops can join ({} kicked)", kicked);
+    }
+
     /** The kick and ban messages, and the MOTD, ride on both the hello and the heartbeat response. */
     private static void readMessages(JsonObject body) {
         // an older hub sends no "motd" at all, which must leave things as they are; null means "none"
         if (body.has("motd")) {
             JsonElement motd = body.get("motd");
             hubMotd = motd.isJsonNull() ? null : motd.getAsString();
+        }
+        // the same: an older hub never sends it, and null means maintenance is over
+        if (body.has("maintenance")) {
+            JsonElement maintenance = body.get("maintenance");
+            hubMaintenance = maintenance.isJsonNull() ? null : LodestoneConfig.colorCodes(maintenance.getAsString());
         }
         JsonElement message = body.get("whitelistMessage");
         if (message != null && !message.isJsonNull()) {
