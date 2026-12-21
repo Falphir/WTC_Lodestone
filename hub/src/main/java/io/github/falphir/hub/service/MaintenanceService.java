@@ -208,7 +208,8 @@ public class MaintenanceService {
      * changes, so a figure that moved every minute would mean a kick, and a log line, every heartbeat.
      */
     public static String backIn(Instant end, boolean brief) {
-        long minutes = Math.max(0, Duration.between(Instant.now(), end).toMinutes());
+        // rounded up: a moment past 31 minutes is still "31", or the text would flip as the clock ticks
+        long minutes = Math.max(0, (Duration.between(Instant.now(), end).toSeconds() + 59) / 60);
         if (minutes < 5) return brief ? "a few min" : "a few minutes";
         if (minutes < 60) {
             long quarters = (minutes + 14) / 15 * 15;
