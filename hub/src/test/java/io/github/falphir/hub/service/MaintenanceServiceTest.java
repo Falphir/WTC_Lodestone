@@ -54,7 +54,7 @@ class MaintenanceServiceTest {
     @Test
     void anEndTimeSwitchesItOffWithNothingElseRunning() {
         maintenance.start("mnt-a", null, Instant.now().plus(Duration.ofHours(1)));
-        assertThat(maintenance.messageFor(server("mnt-a"))).isEqualTo(MaintenanceService.DEFAULT_MESSAGE);
+        assertThat(maintenance.isOn(server("mnt-a"))).isTrue();
 
         entityManager.flush();
         entityManager.createNativeQuery("UPDATE servers SET maintenance_until = :past WHERE id = 'mnt-a'")
@@ -102,6 +102,32 @@ class MaintenanceServiceTest {
         entityManager.clear();
 
         assertThat(status("mnt-a")).isEqualTo(ServerStatus.DISABLED);
+    }
+
+    @Test
+    void theScreenNamesTheServerAndSaysWhenItsBack() {
+        maintenance.start("mnt-a", null, null);
+        assertThat(maintenance.screenFor(server("mnt-a")))
+                .startsWith("§e§lA is under maintenance").contains("back soon").doesNotContain("§f");
+
+        maintenance.start("mnt-a", "Moving to a new box", Instant.now().plus(Duration.ofMinutes(100)));
+        assertThat(maintenance.screenFor(server("mnt-a"))).contains("§fMoving to a new box").endsWith("Back in about 2 hours.");
+        assertThat(maintenance.screenFor(server("mnt-b"))).isNull();
+
+        // in maintenance while either is on, so the later end time; none at all if one has none
+        maintenance.start(null, null, Instant.now().plus(Duration.ofHours(5)));
+        assertThat(maintenance.endsAt(server("mnt-a"))).isAfter(Instant.now().plus(Duration.ofHours(4)));
+        maintenance.start(null, null, null);
+        assertThat(maintenance.endsAt(server("mnt-a"))).isNull();
+    }
+
+    @Test
+    void backInIsRoundedSoTheTextRarelyChanges() {
+        assertThat(MaintenanceService.backIn(Instant.now().plusSeconds(120), false)).isEqualTo("a few minutes");
+        assertThat(MaintenanceService.backIn(Instant.now().plus(Duration.ofMinutes(31)), false)).isEqualTo("about 45 minutes");
+        assertThat(MaintenanceService.backIn(Instant.now().plus(Duration.ofMinutes(50)), true)).isEqualTo("~1 h");
+        assertThat(MaintenanceService.backIn(Instant.now().plus(Duration.ofMinutes(170)), false)).isEqualTo("about 3 hours");
+        assertThat(MaintenanceService.backIn(Instant.now().plus(Duration.ofDays(3)), true)).isEqualTo("~3 days");
     }
 
     private GameServer server(String id) {

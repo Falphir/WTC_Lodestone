@@ -1,6 +1,8 @@
 package io.github.falphir.hub.service;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -23,8 +25,6 @@ import io.github.falphir.hub.repository.NetworkMaintenanceRepository;
  */
 @Service
 public class MaintenanceService {
-
-    public static final String DEFAULT_MESSAGE = "This server is under maintenance. Please come back later.";
 
     /** What a mod build that can refuse logins for maintenance reports. */
     public static final String CAPABILITY = "maintenance";
@@ -77,20 +77,65 @@ public class MaintenanceService {
         return server.getMaintenance().isActive() || network().isActive();
     }
 
-    /** What players are told while this server is in maintenance: its own message, else the network's, else the default. Null when it isn't. */
+    /** The admin's message for this server's maintenance: its own, else the network's. Null when there's none, or it isn't in maintenance. */
     public String messageFor(GameServer server) {
         Maintenance own = server.getMaintenance();
         Maintenance all = network();
-        if (!own.isActive() && !all.isActive()) return null;
         if (own.isActive() && own.getMessage() != null) return own.getMessage();
         if (all.isActive() && all.getMessage() != null) return all.getMessage();
-        return DEFAULT_MESSAGE;
+        return null;
     }
 
-    /** As {@link #messageFor}, for the bridge: also null for a mod build that can't refuse logins, which leaves it unchanged. */
+    /**
+     * When this server's maintenance ends by itself: the later end of its own and the network's, since it's
+     * in maintenance while either is on. Null when one of them has no end time, or it isn't in maintenance.
+     */
+    public Instant endsAt(GameServer server) {
+        Instant end = null;
+        for (Maintenance m : List.of(server.getMaintenance(), network())) {
+            if (!m.isActive()) continue;
+            if (m.getUntil() == null) return null;
+            if (end == null || m.getUntil().isAfter(end)) end = m.getUntil();
+        }
+        return end;
+    }
+
+    /**
+     * What a non-op refused or kicked during maintenance sees: which server, the admin's message, and when it's
+     * back. Null when it isn't in maintenance.
+     */
+    public String screenFor(GameServer server) {
+        if (!isOn(server)) return null;
+        String message = messageFor(server);
+        Instant end = endsAt(server);
+        return "§e§l" + server.getName() + " is under maintenance§r\n\n"
+                + (message == null ? "" : "§f" + message + "§r\n\n")
+                + (end == null ? "§7We'll be back soon. Check Discord for updates." : "§7Back in " + backIn(end, false) + ".");
+    }
+
+    /** As {@link #screenFor}, for the bridge: also null for a mod build that can't refuse logins, which leaves it unchanged. */
     @Transactional(readOnly = true)
     public String forMod(String serverId) {
-        return servers.findById(serverId).filter(s -> s.supports(CAPABILITY)).map(this::messageFor).orElse(null);
+        return servers.findById(serverId).filter(s -> s.supports(CAPABILITY)).map(this::screenFor).orElse(null);
+    }
+
+    /**
+     * How long until {@code end}, roughly: "about 45 minutes", or with {@code brief} "~45 min". Rounded to
+     * quarter hours and then whole hours on purpose. The mod kicks non-ops again whenever the text it's sent
+     * changes, so a figure that moved every minute would mean a kick, and a log line, every heartbeat.
+     */
+    public static String backIn(Instant end, boolean brief) {
+        long minutes = Math.max(0, Duration.between(Instant.now(), end).toMinutes());
+        if (minutes < 5) return brief ? "a few min" : "a few minutes";
+        if (minutes < 60) {
+            long quarters = (minutes + 14) / 15 * 15;
+            if (quarters == 60) return brief ? "~1 h" : "about an hour";
+            return brief ? "~" + quarters + " min" : "about " + quarters + " minutes";
+        }
+        long hours = Math.round(minutes / 60.0);
+        if (hours < 48) return brief ? "~" + hours + " h" : hours == 1 ? "about an hour" : "about " + hours + " hours";
+        long days = Math.round(hours / 24.0);
+        return brief ? "~" + days + " days" : "about " + days + " days";
     }
 
     private Maintenance of(String serverId) {

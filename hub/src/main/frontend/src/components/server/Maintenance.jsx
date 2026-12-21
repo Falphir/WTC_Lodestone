@@ -106,16 +106,19 @@ function MaintenanceDialog({ subject, path, current, warning, onClose, onSaved }
       <form className="form" onSubmit={save}>
         <h2>{current ? `Change ${subject}'s maintenance` : `Put ${subject} into maintenance`}</h2>
         <p className="muted">
-          Only ops can join. Anyone else is kicked within a minute, with the message below. The status reads Maintenance, and
-          the maintenance MOTD shows if one is set on the Configuration page.
+          Only ops can join. Anyone else is kicked within a minute. The status reads Maintenance, and the server list says so: with
+          the MOTD marked for maintenance on the Configuration page, or a built-in one if none is.
         </p>
         {warning && <p className="muted">{warning}</p>}
-        <Field label="Message" hint="What players who aren't ops are told. & codes add colour. Leave it empty for the default.">
+        <Field
+          label="Message"
+          hint="Optional. Players who aren't ops see '{server} is under maintenance', then this, then when it's back. & codes add colour."
+        >
           <textarea
             rows={3}
             maxLength={500}
             value={message}
-            placeholder="This server is under maintenance. Please come back later."
+            placeholder="Moving to a new machine."
             onChange={(e) => setMessage(e.target.value)}
           />
         </Field>

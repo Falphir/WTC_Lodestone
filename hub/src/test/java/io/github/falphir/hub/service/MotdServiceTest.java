@@ -114,9 +114,9 @@ class MotdServiceTest {
         var during = motds.create("motd-test-during", "{name} is under maintenance");
         servers.register("motd-mnt", "Skyblock", new ServerService.Patch(null, null, null, null, null, null, null, null, null, null, usual.id()));
 
-        // no maintenance MOTD yet: maintenance leaves its usual one
+        // none marked yet: the built-in one, so the server list still says so
         maintenance.start("motd-mnt", null, null);
-        assertThat(rendered()).isEqualTo("Welcome to Skyblock");
+        assertThat(rendered()).contains("Skyblock").contains("Under maintenance").doesNotContain("back in");
 
         assertThat(motds.setMaintenance(during.id(), true).isMaintenance()).isTrue();
         assertThat(rendered()).isEqualTo("Skyblock is under maintenance");
@@ -124,10 +124,10 @@ class MotdServiceTest {
         maintenance.end("motd-mnt");
         assertThat(rendered()).isEqualTo("Welcome to Skyblock");
 
-        // cleared, it's no longer used even while in maintenance
-        maintenance.start("motd-mnt", null, null);
+        // unmarked, it's back to the built-in one; with an end time, that says roughly when
+        maintenance.start("motd-mnt", null, java.time.Instant.now().plus(java.time.Duration.ofMinutes(40)));
         motds.setMaintenance(during.id(), false);
-        assertThat(rendered()).isEqualTo("Welcome to Skyblock");
+        assertThat(rendered()).contains("Under maintenance").contains("back in ~45 min");
     }
 
     @Test

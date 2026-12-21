@@ -135,7 +135,7 @@ public class MotdService {
             String during = motds.findByIsMaintenanceTrue()
                     .map(motd -> render(motd.getText(), server.getModpack(), server.getModpackVersion(), server.getName()))
                     .orElse(null);
-            if (during != null) return during;
+            return during != null ? during : render(builtInMaintenance(maintenance.endsAt(server)), null, null, server.getName());
         }
         if (server.getMotdTemplateId() == null) return null;
         return motds.findById(server.getMotdTemplateId())
@@ -191,6 +191,15 @@ public class MotdService {
             out.append(done);
         }
         return out.toString();
+    }
+
+    /**
+     * What a server in maintenance shows when no MOTD is marked for it, so the server list always says so.
+     * With an end time, roughly when it's back; that rounds to quarter hours, so the text rarely changes.
+     */
+    static String builtInMaintenance(java.time.Instant end) {
+        return "{center}§e§l{name}\n{center}§cUnder maintenance"
+                + (end == null ? "" : " §8| §7back in " + MaintenanceService.backIn(end, true));
     }
 
     /** Real newlines, whether typed as such or as "\n" the way server.properties writes them. */

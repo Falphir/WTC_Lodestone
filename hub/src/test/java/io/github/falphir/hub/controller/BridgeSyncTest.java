@@ -275,8 +275,8 @@ class BridgeSyncTest {
         mvc.perform(put("/api/admin/maintenance").header("Authorization", admin))
                 .andExpect(status().isOk());
 
-        hello(able, "{\"capabilities\":[\"maintenance\"]}").andExpect(jsonPath("$.maintenance").value("Back soon"));
-        heartbeat(able).andExpect(jsonPath("$.maintenance").value("Back soon"));
+        hello(able, "{\"capabilities\":[\"maintenance\"]}").andExpect(jsonPath("$.maintenance").value(org.hamcrest.Matchers.containsString("Back soon")));
+        heartbeat(able).andExpect(jsonPath("$.maintenance").value(org.hamcrest.Matchers.containsString("Back soon")));
         hello(older, "{\"capabilities\":[\"whitelist\"]}").andExpect(jsonPath("$.maintenance").doesNotExist());
         heartbeat(older).andExpect(jsonPath("$.maintenance").doesNotExist());
         assertThat(serverView(admin, "$.status")).isEqualTo("MAINTENANCE");
