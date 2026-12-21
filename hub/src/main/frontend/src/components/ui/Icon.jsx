@@ -33,6 +33,7 @@ import {
   faTrashCan,
   faUpload,
   faUserCheck,
+  faWrench,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 
@@ -68,6 +69,7 @@ const ICONS = {
   settings: faGear,
   history: faClockRotateLeft,
   drag: faGripVertical,
+  maintenance: faWrench,
   alignLeft: faAlignLeft,
   alignCenter: faAlignCenter,
   alignRight: faAlignRight,

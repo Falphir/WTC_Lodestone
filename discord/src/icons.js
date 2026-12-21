@@ -31,6 +31,7 @@ const ICONS = {
   online: '🟢',
   lagging: '🟡',
   offline: '🔴',
+  maintenance: '🛠️',
 };
 
 // Prepend an icon (plus a space) to text, but only when that icon is set —

@@ -10,6 +10,7 @@ const FEATURES = {
   bans: 'network bans',
   motd: 'network MOTDs',
   linkCodes: 'Discord link codes',
+  maintenance: 'turning players away during maintenance',
 }
 
 /**
@@ -73,6 +74,14 @@ const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium',
 
 export const formatDate = (iso) => dateFormat.format(new Date(iso))
 export const formatDateTime = (iso) => dateTimeFormat.format(new Date(iso))
+
+/**
+ * Whether a server's last heartbeat is recent enough to count. Only needed for one in maintenance, whose status
+ * no longer says whether it's running; every other status already does.
+ */
+export function isReporting(server, offlineAfterSeconds = 180) {
+  return !!server.lastSeen && Date.now() - new Date(server.lastSeen).getTime() < offlineAfterSeconds * 1000
+}
 
 export const formatTps = (tps) => tps.toFixed(1)
 
@@ -181,6 +190,9 @@ const AUDIT_ACTIONS = {
   'motd.edit': 'Edited a MOTD',
   'motd.default': 'Made a MOTD the default',
   'motd.delete': 'Deleted a MOTD',
+  'motd.maintenance': 'Changed the maintenance MOTD',
+  'server.maintenance': "Changed a server's maintenance",
+  'network.maintenance': "Changed the network's maintenance",
   'admin.create': 'Added an admin',
   'admin.edit': 'Edited an admin',
   'admin.delete': 'Removed an admin',

@@ -57,7 +57,7 @@ On Windows use `gradlew.bat` (in PowerShell, `.\gradlew.bat`) instead of `./grad
 ## Environment gotchas
 
 - **The hub's tests need MariaDB.** `docker compose -f deploy/docker-compose.dev.yml up -d --wait` (`--wait` blocks on the healthcheck, so a hub started right after doesn't race MariaDB's startup), matching `hub/src/main/resources/application.yaml`. There's no in-memory profile, so even `./gradlew build` needs it up. `./gradlew build` needs no local Node: the `node` plugin downloads its own (`CI` switches `npm install` to `npm ci`).
-- **Flyway migrations** live in `hub/src/main/resources/db/migration/` (`V<n>__name.sql`). Find the highest `n` with a version sort, since a plain `ls` puts V14 before V7. V24 (`admin_permissions`) is the newest. The unmerged `feat/update-server` (its work is in a GitHub Desktop stash) still names its pack migration V20 and must rename it to **V25** before it runs anywhere, or Flyway fails on a checksum mismatch.
+- **Flyway migrations** live in `hub/src/main/resources/db/migration/` (`V<n>__name.sql`). Find the highest `n` with a version sort, since a plain `ls` puts V14 before V7. V25 (`maintenance`) is the newest. The unmerged `feat/update-server` (its work is in a GitHub Desktop stash) still names its pack migration V20 and must rename it to **V26** before it runs anywhere, or Flyway fails on a checksum mismatch.
 - **Spring Boot 4.1** split the old umbrella starters: the deps are `spring-boot-starter-webmvc`, `-flyway`, `-security-oauth2-resource-server`, and per-slice test starters (`-webmvc-test`, `-data-jpa-test`, …). Boot 3's `spring-boot-starter-web` or `spring-boot-starter-test` won't resolve. springdoc is on its 3.x (Boot 4) line for the same reason.
 - **Running `HubApplication` from an IDE** boots fine, then 500s on every `@PathVariable`/`@RequestParam` endpoint ("parameter name information not available via reflection"). Controllers bind by parameter name, which needs `javac -parameters`: the Spring Boot Gradle plugin adds it, an IDE's own compiler (VS Code/Eclipse JDT) doesn't. `bootRun` is never affected.
 - **The Forge subproject compiles with a Java 17 toolchain,** so a JDK 17 has to be installed next to the 21 Gradle runs on (Gradle won't download one).
@@ -87,7 +87,7 @@ Mod and bot (details in their own `CLAUDE.md`):
 Read these when the task touches their area. They aren't loaded automatically.
 
 - **Sign-in, sign-in throttling, tokens, permissions and roles, the WebSocket's auth, `SecurityConfig`:** `docs/hub-auth.md`
-- **Heartbeats, status, who's online, public server listings:** `docs/servers-and-status.md`
+- **Heartbeats, status, who's online, maintenance, public server listings:** `docs/servers-and-status.md`
 - **The audit log, or the bot's on-behalf-of header:** `docs/audit-log.md`
 - **Network whitelist, Discord link codes, network bans, the kick or ban message:** `docs/whitelist-and-bans.md`
 - **PufferPanel client, linking a server to it, power controls, removing a server:** `docs/pufferpanel.md`

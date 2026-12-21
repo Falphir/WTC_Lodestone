@@ -5,7 +5,7 @@ What the admin audit log records, how it knows who acted (including through the 
 `audit_log` (V21, `AuditEntry`, `AuditLog`) records every admin change:
 - `at`: when;
 - `actor`: the authenticated hub account, or `system` outside a request (e.g. `AdminUserSeeder` on first boot);
-- `via`: the Discord staff member, for the bot's calls;
+- `via`: the Discord staff member, for the bot's calls, or the player, for the in-game `/maintenance`;
 - `action`: a key like `whitelist.remove` or `server.edit`;
 - `target`: a readable name;
 - `detail`: more, or null.
@@ -27,7 +27,9 @@ What the admin audit log records, how it knows who acted (including through the 
 The bot names who it's acting for without any handler passing it:
 - **Where it's set:** `discord/src/events/interactionCreate.js` runs each interaction inside `hub.actingFor(interaction.user, …)`, an `AsyncLocalStorage` in `discord/src/hub.js`.
 - **What's sent:** every request made meanwhile carries `X-Lodestone-On-Behalf-Of: name (id)`, reduced to printable ASCII since it's a header.
-- **How the hub treats it:** taken as given, since only an admin can send it, and the row still names the bot as `actor`.
+- **How the hub treats it:** taken as given, since only an admin or a server can send it, and the row still names the bot as `actor`.
+
+**The mod sends it too,** for `/maintenance` (`docs/servers-and-status.md`): `name (uuid)`, or `the server console`. The `actor` is then the server's id, so the History page reads "Steve (…) via testing".
 
 ## Reading and pruning
 

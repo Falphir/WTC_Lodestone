@@ -30,15 +30,17 @@ public class MotdService {
     /** A line that starts with {center} or {right}; without one it's left as written. */
     private static final Pattern ALIGN = Pattern.compile("^\\{(center|right)}");
 
-    public record MotdView(long id, String name, String text, boolean isDefault, List<String> usedBy) {}
+    public record MotdView(long id, String name, String text, boolean isDefault, boolean isMaintenance, List<String> usedBy) {}
 
     private final MotdTemplateRepository motds;
     private final GameServerRepository servers;
     private final ApplicationEventPublisher events;
     private final AuditLog audit;
+    private final MaintenanceService maintenance;
 
     public MotdService(MotdTemplateRepository motds, GameServerRepository servers, ApplicationEventPublisher events,
-            AuditLog audit) {
+            AuditLog audit, MaintenanceService maintenance) {
+        this.maintenance = maintenance;
         this.audit = audit;
         this.motds = motds;
         this.servers = servers;
@@ -85,6 +87,22 @@ public class MotdService {
         return view(motd);
     }
 
+    /**
+     * Flags a MOTD as the one servers show while in maintenance (taking the flag from any other), or with
+     * {@code on} false stops using it, after which servers in maintenance keep their usual MOTD.
+     */
+    @Transactional
+    public MotdView setMaintenance(long id, boolean on) {
+        MotdTemplate motd = find(id);
+        if (on) motds.findByIsMaintenanceTrue().filter(old -> !old.getId().equals(id)).ifPresent(old -> old.setMaintenance(false));
+        if (motd.isMaintenance() != on) {
+            motd.setMaintenance(on);
+            audit.record("motd.maintenance", motd.getName(), on ? "on" : "off");
+            changed();
+        }
+        return view(motd);
+    }
+
     /** Refused while servers use it: they'd lose their MOTD without anyone choosing that. */
     @Transactional
     public void delete(long id) {
@@ -107,11 +125,19 @@ public class MotdService {
 
     /**
      * What this server should show, with its listing filled in; null when it has none, can't fill one in,
-     * or runs a mod build that can't apply one.
+     * or runs a mod build that can't apply one. While it's in maintenance that's the maintenance MOTD, if
+     * there is one and it fills in; otherwise its usual one.
      */
     @Transactional(readOnly = true)
     public String renderFor(GameServer server) {
-        if (server.getMotdTemplateId() == null || !server.supports("motd")) return null;
+        if (!server.supports("motd")) return null;
+        if (maintenance.isOn(server)) {
+            String during = motds.findByIsMaintenanceTrue()
+                    .map(motd -> render(motd.getText(), server.getModpack(), server.getModpackVersion(), server.getName()))
+                    .orElse(null);
+            return during != null ? during : render(builtInMaintenance(maintenance.endsAt(server)), null, null, server.getName());
+        }
+        if (server.getMotdTemplateId() == null) return null;
         return motds.findById(server.getMotdTemplateId())
                 .map(motd -> render(motd.getText(), server.getModpack(), server.getModpackVersion(), server.getName()))
                 .orElse(null);
@@ -167,6 +193,15 @@ public class MotdService {
         return out.toString();
     }
 
+    /**
+     * What a server in maintenance shows when no MOTD is marked for it, so the server list always says so.
+     * With an end time, roughly when it's back; that rounds to quarter hours, so the text rarely changes.
+     */
+    static String builtInMaintenance(java.time.Instant end) {
+        return "{center}§e§l{name}\n{center}§cUnder maintenance"
+                + (end == null ? "" : " §8| §7back in " + MaintenanceService.backIn(end, true));
+    }
+
     /** Real newlines, whether typed as such or as "\n" the way server.properties writes them. */
     static String normalize(String text) {
         return text.replace("\r\n", "\n").replace("\\n", "\n");
@@ -177,7 +212,7 @@ public class MotdService {
     }
 
     private MotdView view(MotdTemplate motd) {
-        return new MotdView(motd.getId(), motd.getName(), motd.getText(), motd.isDefault(), usedBy(motd.getId()));
+        return new MotdView(motd.getId(), motd.getName(), motd.getText(), motd.isDefault(), motd.isMaintenance(), usedBy(motd.getId()));
     }
 
     private MotdTemplate find(long id) {

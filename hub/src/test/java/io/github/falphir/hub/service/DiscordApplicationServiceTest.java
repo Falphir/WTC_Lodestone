@@ -21,10 +21,11 @@ class DiscordApplicationServiceTest {
     private DiscordApplicationService service;
 
     @Test
-    void listsOnlyTheRequestedStatusOldestFirst() {
+    void listsOnlyTheRequestedStatusOldestFirst() throws InterruptedException {
         // This hub's table is shared with whoever else is using it, so assert on the rows this
         // test created rather than on the whole listing.
         service.setApplicationPending("test-app-older", "m1", null, null);
+        Thread.sleep(5); // created_at is in millis: on a fast machine both would land in the same one, a tie
         service.setApplicationPending("test-app-newer", "m2", null, null);
         service.setApplicationPending("test-app-decided", "m3", null, null);
         service.setApplicationDecision("test-app-decided", "denied", null, true);

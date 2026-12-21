@@ -2,6 +2,7 @@ package io.github.falphir.hub.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -256,6 +257,82 @@ class BridgeSyncTest {
         mvc.perform(post("/api/bridge/heartbeat").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"playerCount\":0,\"maxPlayers\":20,\"tps\":20,\"msptAvg\":5,\"memoryUsedMb\":1,\"memoryMaxMb\":2}"))
                 .andExpect(jsonPath("$.motd").doesNotExist());
+    }
+
+    @Test
+    void maintenanceReachesOnlyAModThatCanRefuseLogins() throws Exception {
+        String admin = adminToken();
+        mvc.perform(delete("/api/admin/maintenance").header("Authorization", admin)); // a dev database's may be on
+        String able = "Bearer " + servers.register(SERVER, "Sync Test", null).token();
+        String older = "Bearer " + servers.register(SERVER + "-old", "Sync Test Old", null).token();
+        hello(able, "{\"capabilities\":[\"maintenance\"]}").andExpect(jsonPath("$.maintenance").doesNotExist());
+        hello(older, "{\"capabilities\":[\"whitelist\"]}");
+
+        mvc.perform(put("/api/admin/servers/" + SERVER + "/maintenance").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Back soon\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Back soon"));
+        mvc.perform(put("/api/admin/maintenance").header("Authorization", admin))
+                .andExpect(status().isOk());
+
+        hello(able, "{\"capabilities\":[\"maintenance\"]}").andExpect(jsonPath("$.maintenance").value(org.hamcrest.Matchers.containsString("Back soon")));
+        heartbeat(able).andExpect(jsonPath("$.maintenance").value(org.hamcrest.Matchers.containsString("Back soon")));
+        hello(older, "{\"capabilities\":[\"whitelist\"]}").andExpect(jsonPath("$.maintenance").doesNotExist());
+        heartbeat(older).andExpect(jsonPath("$.maintenance").doesNotExist());
+        assertThat(serverView(admin, "$.status")).isEqualTo("MAINTENANCE");
+        assertThat(serverView(admin, "$.maintenance.own.message")).isEqualTo("Back soon");
+        assertThat(serverView(admin, "$.maintenance.network")).isEqualTo(true);
+
+        mvc.perform(delete("/api/admin/servers/" + SERVER + "/maintenance").header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/admin/maintenance").header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        heartbeat(able).andExpect(jsonPath("$.maintenance").doesNotExist());
+        assertThat(serverView(admin, "$.status")).isEqualTo("ONLINE");
+
+        // a planned start: the poll counts it down, and cancelling it clears that
+        String soon = java.time.Instant.now().plusSeconds(120).toString();
+        mvc.perform(put("/api/admin/servers/" + SERVER + "/maintenance").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"startsAt\":\"" + soon + "\"}"))
+                .andExpect(status().isOk());
+        assertThat(serverView(admin, "$.maintenance.own.upcoming")).isEqualTo(true);
+        mvc.perform(get("/api/bridge/maintenance").header("Authorization", able))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maintenance").doesNotExist())
+                .andExpect(jsonPath("$.upcomingMaintenance").value(org.hamcrest.Matchers.containsString("Sync Test")))
+                .andExpect(jsonPath("$.maintenanceStartsInSeconds").value(org.hamcrest.Matchers.greaterThan(100)));
+        mvc.perform(delete("/api/admin/servers/" + SERVER + "/maintenance").header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/bridge/maintenance").header("Authorization", able))
+                .andExpect(jsonPath("$.upcomingMaintenance").doesNotExist());
+
+        // from in game: the server's own, answered as the poll is
+        mvc.perform(put("/api/bridge/maintenance").header("Authorization", able).header("X-Lodestone-On-Behalf-Of", "Steve")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"startsInSeconds\":300,\"message\":\"Updating\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.upcomingMaintenance").value(org.hamcrest.Matchers.containsString("Updating")))
+                .andExpect(jsonPath("$.maintenanceStartsInSeconds").value(org.hamcrest.Matchers.greaterThan(290)));
+        mvc.perform(put("/api/bridge/maintenance").header("Authorization", able)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}")) // now, instead
+                .andExpect(jsonPath("$.maintenance").value(org.hamcrest.Matchers.containsString("Sync Test is under maintenance")))
+                .andExpect(jsonPath("$.upcomingMaintenance").doesNotExist());
+        mvc.perform(delete("/api/bridge/maintenance").header("Authorization", able))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maintenance").doesNotExist());
+        mvc.perform(put("/api/bridge/maintenance").header("Authorization", able)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"startsInSeconds\":999999}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private ResultActions hello(String bearer, String body) throws Exception {
+        return mvc.perform(post("/api/bridge/hello").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+    }
+
+    private ResultActions heartbeat(String bearer) throws Exception {
+        return mvc.perform(post("/api/bridge/heartbeat").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerCount\":0,\"maxPlayers\":20,\"tps\":20,\"msptAvg\":5,\"memoryUsedMb\":1,\"memoryMaxMb\":2}"))
+                .andExpect(status().isOk());
     }
 
     @Test

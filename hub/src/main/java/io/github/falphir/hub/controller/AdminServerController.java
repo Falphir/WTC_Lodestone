@@ -5,8 +5,10 @@ import java.time.Instant;
 import java.util.List;
 
 import io.github.falphir.hub.entity.GameServer;
+import io.github.falphir.hub.entity.Maintenance;
 import io.github.falphir.hub.entity.ServerHeartbeat;
 import io.github.falphir.hub.service.BanService;
+import io.github.falphir.hub.service.MaintenanceService;
 import io.github.falphir.hub.service.ModpackSetup;
 import io.github.falphir.hub.service.MotdService;
 import io.github.falphir.hub.service.ServerService;
@@ -47,9 +49,11 @@ public class AdminServerController {
     private final BanService banService;
     private final ModpackSetup modpackSetup;
     private final MotdService motds;
+    private final MaintenanceService maintenance;
 
     public AdminServerController(ServerService serverService, WhitelistService whitelistService, BanService banService,
-            ModpackSetup modpackSetup, MotdService motds) {
+            ModpackSetup modpackSetup, MotdService motds, MaintenanceService maintenance) {
+        this.maintenance = maintenance;
         this.banService = banService;
         this.modpackSetup = modpackSetup;
         this.motds = motds;
@@ -80,7 +84,8 @@ public class AdminServerController {
                 serverService.onlinePlayers(s),
                 s.getPufferpanelId(),
                 modpackSetup.progressOf(s.getPufferpanelId()),
-                new MotdView(s.getMotdTemplateId(), motds.renderFor(s)));
+                new MotdView(s.getMotdTemplateId(), motds.renderFor(s)),
+                new ServerMaintenanceView(MaintenanceView.of(s.getMaintenance()), maintenance.network().isActive()));
     }
 
     /**
@@ -98,7 +103,27 @@ public class AdminServerController {
             @Schema(description = "PufferPanel server this runs as, null when not linked") String pufferpanelId,
             @Schema(description = "How putting a CurseForge modpack on it is going, when it was created with one; null otherwise, and after a hub restart")
             ModpackSetup.Progress modpackSetup,
-            MotdView motd) {}
+            MotdView motd,
+            ServerMaintenanceView maintenance) {}
+
+    /**
+     * @param own     its own maintenance, on or upcoming; null when neither
+     * @param network whether the network's maintenance covers it as well (on now, not just upcoming), as it does every server
+     */
+    public record ServerMaintenanceView(MaintenanceView own, boolean network) {}
+
+    /**
+     * @param since    when it started, or with {@code upcoming} when it starts
+     * @param until    null: until someone ends it
+     * @param message  null: none beyond the server's name and when it's back
+     * @param upcoming it starts at {@code since}, still ahead; servers count their players down to it
+     */
+    public record MaintenanceView(Instant since, Instant until, String message, boolean upcoming) {
+        /** Null when it's neither on nor upcoming. */
+        public static MaintenanceView of(Maintenance m) {
+            return m.isActive() || m.isUpcoming() ? new MaintenanceView(m.getSince(), m.getUntil(), m.getMessage(), m.isUpcoming()) : null;
+        }
+    }
 
     /**
      * What players are shown for this server, and whether they're shown it at all. Blank until an

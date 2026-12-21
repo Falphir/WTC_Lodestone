@@ -22,6 +22,8 @@ The network's MOTD templates: how a server picks one, how the hub renders and al
 
 **It returns null when a variable the text uses is blank,** so a server never shows half a line and keeps its own MOTD instead.
 
+**While a server is in maintenance** (`docs/servers-and-status.md`), `renderFor` shows the template marked for maintenance instead: at most one, set with `PUT /api/admin/motds/{id}/maintenance` (again on the same one clears it), stored as `is_maintenance` (V25). With none marked, it shows a built-in one, `MotdService.builtInMaintenance`: the server's name, then "Under maintenance" and roughly when it's back.
+
 **The render reaches a server two ways:**
 - **Live:** it rides on the `hello` and heartbeat responses as `motd` (an explicit null means none).
   - The mod's `HubClient.readMessages` keeps it, and ignores an absent field from an older hub.

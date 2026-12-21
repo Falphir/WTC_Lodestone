@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { EmptyState, ErrorNote, LineChart, PageHead, Panel, RelativeTime, Sparkline, StatusBadge } from '../components'
-import { formatMemory, formatMspt, formatTps, isUp, msptTone, plural, statusOf } from '../format'
+import {
+  EmptyState,
+  ErrorNote,
+  LineChart,
+  MaintenanceButton,
+  MaintenanceNotice,
+  PageHead,
+  Panel,
+  RelativeTime,
+  Sparkline,
+  StatusBadge,
+} from '../components'
+import { formatMemory, formatMspt, formatTps, isReporting, isUp, msptTone, plural, statusOf, unsupported } from '../format'
 import { useApi, useCan, useHubInfo } from '../hooks'
 
 const WINDOW_HOURS = 6
@@ -13,6 +24,9 @@ export default function Overview() {
   const canCreate = useCan()('servers.create')
   const info = useHubInfo()
   const { data: servers, error, stale } = useApi('/api/admin/servers', { refreshMs: 60_000, topics: ['servers'] })
+  // not useHubInfo's copy, which is fetched once: maintenance changes, and arrives on the servers topic
+  const { data: live, reload: reloadLive } = useApi('/api/info', { refreshMs: 60_000, topics: ['servers'] })
+  const networkMaintenance = live?.maintenance
 
   // Each row fetches its own 6h of heartbeats for its sparkline and hands the series up here, so
   // the network chart is the sum of what is already on the page rather than a second round of
@@ -43,10 +57,16 @@ export default function Overview() {
     )
   }
 
+  // a server in maintenance may still be running, for its ops: its status alone no longer says
+  const running = (status, s) => isUp(status) || (status === 'maintenance' && isReporting(s, info?.offlineAfterSeconds))
   const rows = servers
-    .map((s) => ({ ...s, status: statusOf(s) }))
-    .sort((a, b) => Number(isUp(b.status)) - Number(isUp(a.status)) || a.name.localeCompare(b.name))
-  const up = rows.filter((s) => isUp(s.status))
+    .map((s) => ({ ...s, status: statusOf(s), running: running(statusOf(s), s) }))
+    .sort((a, b) => Number(b.running) - Number(a.running) || a.name.localeCompare(b.name))
+  const up = rows.filter((s) => s.running)
+  const behind = servers.filter((s) => unsupported(s, 'maintenance')).map((s) => s.name)
+  const maintenanceWarning = behind.length
+    ? `${behind.join(', ')} can't turn players away until ${behind.length === 1 ? 'its' : 'their'} WTC Lodestone mod is updated. The status and MOTD still change.`
+    : null
   const players = up.reduce((sum, s) => sum + (s.latest?.playerCount ?? 0), 0)
   const slots = up.reduce((sum, s) => sum + (s.latest?.maxPlayers ?? 0), 0)
   // Heap across the servers that are reporting: what the network is costing the box right now.
@@ -63,11 +83,26 @@ export default function Overview() {
 
   return (
     <div className={`page${stale ? ' is-stale' : ''}`}>
-      <PageHead>
+      <PageHead
+        actions={
+          live &&
+          !networkMaintenance &&
+          rows.length > 0 && (
+            <MaintenanceButton subject="the network" path="/api/admin/maintenance" warning={maintenanceWarning} onChanged={reloadLive} />
+          )
+        }
+      >
         <h1>Overview</h1>
       </PageHead>
 
       <ErrorNote>{error}</ErrorNote>
+      <MaintenanceNotice
+        subject="the network"
+        path="/api/admin/maintenance"
+        current={networkMaintenance}
+        warning={maintenanceWarning}
+        onChanged={reloadLive}
+      />
 
       {rows.length === 0 ? (
         <EmptyState title="No servers yet">
@@ -225,7 +260,7 @@ function ServerRow({ server, laggingBelowTps, from, to, report, forget }) {
   }, [id, series, report])
   useEffect(() => () => forget(id), [id, forget])
 
-  const latest = isUp(server.status) ? server.latest : null
+  const latest = server.running ? server.latest : null
 
   return (
     <tbody className="server" data-status={server.status}>

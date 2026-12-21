@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -95,6 +96,10 @@ public class GameServer {
     /** The network MOTD this server shows; null keeps its own. */
     @Column(name = "motd_template_id")
     private Long motdTemplateId;
+
+    /** Its own maintenance; the network's is in {@link NetworkMaintenance}. */
+    @Embedded
+    private Maintenance maintenance;
 
     // ---- public listing: what the Discord bot's /serverinfo shows players, blank until filled in ----
 
@@ -193,6 +198,12 @@ public class GameServer {
     public void setPufferpanelId(String pufferpanelId) { this.pufferpanelId = pufferpanelId; }
     public Long getMotdTemplateId() { return motdTemplateId; }
     public void setMotdTemplateId(Long motdTemplateId) { this.motdTemplateId = motdTemplateId; }
+    /** Never null: Hibernate leaves an embedded value null when all its columns are, which is every time it's off. */
+    public Maintenance getMaintenance() {
+        if (maintenance == null) maintenance = new Maintenance();
+        return maintenance;
+    }
+
     public Boolean getSyncBans() { return syncBans; }
     public String getBanVersion() { return banVersion; }
     public Instant getBansSyncedAt() { return bansSyncedAt; }

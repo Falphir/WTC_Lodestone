@@ -16,6 +16,15 @@ class MotdServiceTest {
     @Autowired
     private MotdService motds;
 
+    @Autowired
+    private MaintenanceService maintenance;
+
+    @Autowired
+    private ServerService servers;
+
+    @Autowired
+    private io.github.falphir.hub.repository.GameServerRepository serverRows;
+
     @Test
     void fillsInTheListing() {
         assertThat(MotdService.render(WTC, "Greg-E", "0.6.4a", "Genesis"))
@@ -95,5 +104,45 @@ class MotdServiceTest {
 
         assertThat(motds.list()).filteredOn(MotdService.MotdView::isDefault)
                 .extracting(MotdService.MotdView::name).containsExactly("motd-test-b");
+    }
+
+    @Test
+    void aServerInMaintenanceShowsTheMaintenanceMotdAndGoesBackAfterwards() {
+        maintenance.end(null); // a dev database's may be on, and have a maintenance MOTD
+        motds.list().stream().filter(MotdService.MotdView::isMaintenance).forEach(m -> motds.setMaintenance(m.id(), false));
+        var usual = motds.create("motd-test-usual", "Welcome to {name}");
+        var during = motds.create("motd-test-during", "{name} is under maintenance");
+        servers.register("motd-mnt", "Skyblock", new ServerService.Patch(null, null, null, null, null, null, null, null, null, null, usual.id()));
+
+        // none marked yet: the built-in one, so the server list still says so
+        maintenance.start("motd-mnt", null, null);
+        assertThat(rendered()).contains("Skyblock").contains("Under maintenance").doesNotContain("back in");
+
+        assertThat(motds.setMaintenance(during.id(), true).isMaintenance()).isTrue();
+        assertThat(rendered()).isEqualTo("Skyblock is under maintenance");
+
+        maintenance.end("motd-mnt");
+        assertThat(rendered()).isEqualTo("Welcome to Skyblock");
+
+        // unmarked, it's back to the built-in one; with an end time, that says roughly when
+        maintenance.start("motd-mnt", null, java.time.Instant.now().plus(java.time.Duration.ofMinutes(40)));
+        motds.setMaintenance(during.id(), false);
+        assertThat(rendered()).contains("Under maintenance").contains("back in ~45 min");
+    }
+
+    @Test
+    void thereIsOnlyEverOneMaintenanceMotd() {
+        var a = motds.create("motd-test-ma", "a");
+        var b = motds.create("motd-test-mb", "b");
+
+        motds.setMaintenance(a.id(), true);
+        motds.setMaintenance(b.id(), true);
+
+        assertThat(motds.list()).filteredOn(MotdService.MotdView::isMaintenance)
+                .extracting(MotdService.MotdView::name).containsExactly("motd-test-mb");
+    }
+
+    private String rendered() {
+        return motds.renderFor(serverRows.findById("motd-mnt").orElseThrow());
     }
 }

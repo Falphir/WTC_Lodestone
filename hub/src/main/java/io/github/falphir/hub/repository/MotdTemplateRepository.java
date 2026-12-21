@@ -12,6 +12,8 @@ public interface MotdTemplateRepository extends JpaRepository<MotdTemplate, Long
 
     Optional<MotdTemplate> findByIsDefaultTrue();
 
+    Optional<MotdTemplate> findByIsMaintenanceTrue();
+
     boolean existsByNameAndIdNot(String name, Long id);
 
     boolean existsByName(String name);

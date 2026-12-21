@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -69,7 +70,7 @@ public final class HubClient {
      * What this build can do, sent in hello so the hub and dashboard know which features apply here.
      * A new mod feature adds its entry; the hub keeps names it doesn't know.
      */
-    public static final List<String> CAPABILITIES = List.of("whitelist", "bans", "motd", "linkCodes");
+    public static final List<String> CAPABILITIES = List.of("whitelist", "bans", "motd", "linkCodes", "maintenance");
 
     private HubClient() {}
 
@@ -126,12 +127,178 @@ public final class HubClient {
         appliedMotd = wanted;
     }
 
+    /**
+     * While the hub has this server in maintenance, what non-ops are refused and kicked with (already
+     * decoded); null when it isn't. Written from the HTTP threads, read by the login check and the tick.
+     */
+    private static volatile String hubMaintenance = null;
+
+    /** What {@link #applyMaintenance} last acted on. Server thread only. */
+    private static String appliedMaintenance = null;
+
+    /** The message a non-op is refused with while this server is in maintenance; null when it isn't. */
+    public static String maintenanceMessage() {
+        return hubMaintenance;
+    }
+
+    /**
+     * Kicks every non-op the moment maintenance starts, or its message changes; logins after that are refused
+     * by the login check. Called every tick, so it's only a comparison until something changes. Ops are the
+     * staff: whoever can run the server can still get on it to do the work.
+     */
+    public static void applyMaintenance(MinecraftServer server) {
+        String message = hubMaintenance;
+        if (Objects.equals(message, appliedMaintenance)) return;
+        appliedMaintenance = message;
+        if (message == null) {
+            Lodestone.LOGGER.info("Maintenance over: everyone can join again");
+            return;
+        }
+        int kicked = 0;
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+            if (server.getPlayerList().isOp(player.getGameProfile())) continue;
+            player.connection.disconnect(Component.literal(message));
+            kicked++;
+        }
+        Lodestone.LOGGER.info("In maintenance: only ops can join ({} kicked)", kicked);
+    }
+
+    /** Seconds until planned maintenance starts, rounded up; -1 when none is coming. */
+    public static long maintenanceStartsInSeconds() {
+        Upcoming next = upcoming;
+        return next == null ? -1 : Math.max(0, (next.startsAtMillis() - System.currentTimeMillis() + 999) / 1000);
+    }
+
+    /**
+     * The mod's /maintenance start (PUT, with {@code body}) and end (DELETE). The hub answers as the maintenance
+     * poll does, so the countdown or the kicks follow at once. Completes with null when the hub took it, or with
+     * why not, to tell whoever ran the command. {@code by} names them in the hub's history.
+     */
+    public static CompletableFuture<String> commandMaintenance(String method, JsonObject body, String by) {
+        if (!LodestoneConfig.enabled() || !LodestoneConfig.isReady()) {
+            return CompletableFuture.completedFuture("This server isn't connected to the WTC Lodestone hub.");
+        }
+        String url = baseUrl() + "/api/bridge/maintenance";
+        if (LodestoneConfig.dryRun()) {
+            Lodestone.LOGGER.info("[dry run] Would {} maintenance at {} for {}", method, url, by);
+            return CompletableFuture.completedFuture("Dry run: nothing was sent to the hub.");
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer " + LodestoneConfig.token())
+                .header("X-Lodestone-On-Behalf-Of", by)
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+        return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    int status = response.statusCode();
+                    if (status == 200) {
+                        readMessages(JsonParser.parseString(response.body()).getAsJsonObject());
+                        return (String) null;
+                    }
+                    if (status == 404 || status == 405) return "The hub is too old for this; use the dashboard.";
+                    if (status == 401 || status == 403) return "The hub refused this server's token. Check 'token' in the config.";
+                    Lodestone.LOGGER.warn("WTC Lodestone hub refused /maintenance (HTTP {}): {}", status, response.body());
+                    return "The hub refused it (HTTP " + status + ").";
+                })
+                .exceptionally(error -> {
+                    Lodestone.LOGGER.warn("WTC Lodestone could not reach the hub for /maintenance: {}", error.getMessage());
+                    return "Couldn't reach the hub. Nothing changed.";
+                });
+    }
+
+    /** Maintenance the hub has scheduled: the screen it will use, and when it starts by this server's clock. */
+    private record Upcoming(String screen, long startsAtMillis) {}
+
+    /** Written from the HTTP threads (the maintenance poll), read on the server thread. Null when none is coming. */
+    private static volatile Upcoming upcoming = null;
+
+    /** Seconds before the start at which players are warned in chat. */
+    private static final int[] WARN_AT = {3600, 1800, 900, 600, 300, 120, 60, 30, 15, 10, 5, 4, 3, 2, 1};
+
+    /** The start being counted down to, and the next warning in WARN_AT. Server thread only. */
+    private static long countingTo = 0;
+    private static int nextWarning = 0;
+    private static boolean saidStarted = false;
+
+    /**
+     * Counts players down to scheduled maintenance in chat, and at zero puts it in place itself, so non-ops are
+     * kicked on time rather than at the next poll. Tells them if it's cancelled while counting. Called every tick.
+     */
+    public static void countDownMaintenance(MinecraftServer server) {
+        Upcoming next = upcoming;
+        long now = System.currentTimeMillis();
+        if (next == null) {
+            // the countdown went away: cancelled, or started by the hub's word a moment before this clock got there
+            if (countingTo != 0 && hubMaintenance == null) announce(server, "§aMaintenance was cancelled. Carry on!");
+            else if (countingTo != 0 && !saidStarted) announce(server, "§eThis server is now in maintenance.");
+            countingTo = 0;
+            return;
+        }
+        long left = (next.startsAtMillis() - now + 999) / 1000;
+        // each poll measures "seconds from now" afresh, so the same start moves by a second or so: only a real
+        // change of plan (or the first sighting) restarts the countdown, with the time left said straight away
+        if (countingTo == 0 || Math.abs(next.startsAtMillis() - countingTo) > 3000) {
+            countingTo = next.startsAtMillis();
+            nextWarning = 0;
+            saidStarted = false;
+            while (nextWarning < WARN_AT.length && WARN_AT[nextWarning] >= left) nextWarning++;
+            // rounded up to a whole minute, or 5 seconds under one: by the time it's heard a second or so has gone,
+            // and "1 minute" was meant, not "59 seconds"
+            long said = left >= 50 ? (left + 59) / 60 * 60 : left >= 10 ? (left + 4) / 5 * 5 : left;
+            if (left > 0) announce(server, "§eThis server goes into maintenance in " + span(said) + ".");
+            return;
+        }
+        countingTo = next.startsAtMillis();
+        if (left <= 0) {
+            if (hubMaintenance == null) hubMaintenance = next.screen();
+            if (!saidStarted) announce(server, "§eThis server is now in maintenance.");
+            saidStarted = true;
+            return;
+        }
+        if (nextWarning < WARN_AT.length && left <= WARN_AT[nextWarning]) {
+            announce(server, "§eThis server goes into maintenance in " + span(WARN_AT[nextWarning]) + ".");
+            while (nextWarning < WARN_AT.length && WARN_AT[nextWarning] >= left) nextWarning++;
+        }
+    }
+
+    private static void announce(MinecraftServer server, String text) {
+        server.getPlayerList().broadcastSystemMessage(Component.literal("§6[Maintenance] " + text), false);
+    }
+
+    static String span(long seconds) {
+        if (seconds >= 3600 && seconds % 3600 == 0) return seconds == 3600 ? "1 hour" : seconds / 3600 + " hours";
+        if (seconds >= 60) {
+            long minutes = Math.round(seconds / 60.0);
+            return minutes == 1 ? "1 minute" : minutes + " minutes";
+        }
+        return seconds == 1 ? "1 second" : seconds + " seconds";
+    }
+
     /** The kick and ban messages, and the MOTD, ride on both the hello and the heartbeat response. */
     private static void readMessages(JsonObject body) {
         // an older hub sends no "motd" at all, which must leave things as they are; null means "none"
         if (body.has("motd")) {
             JsonElement motd = body.get("motd");
             hubMotd = motd.isJsonNull() ? null : motd.getAsString();
+        }
+        // only the maintenance poll sends these; null means nothing is scheduled (or it was cancelled)
+        if (body.has("upcomingMaintenance")) {
+            JsonElement screen = body.get("upcomingMaintenance");
+            JsonElement seconds = body.get("maintenanceStartsInSeconds");
+            upcoming = screen.isJsonNull() || seconds == null || seconds.isJsonNull() ? null
+                    : new Upcoming(LodestoneConfig.colorCodes(screen.getAsString()),
+                            System.currentTimeMillis() + seconds.getAsLong() * 1000);
+        }
+        // an older hub never sends it, and null means maintenance is over. Except just as a countdown ends: this
+        // server puts it in place itself, and the hub may answer "not yet" for a second before it agrees
+        if (body.has("maintenance")) {
+            JsonElement maintenance = body.get("maintenance");
+            Upcoming next = upcoming;
+            boolean startingNow = next != null && next.startsAtMillis() <= System.currentTimeMillis() + 2000;
+            if (!maintenance.isJsonNull()) hubMaintenance = LodestoneConfig.colorCodes(maintenance.getAsString());
+            else if (!startingNow) hubMaintenance = null;
         }
         JsonElement message = body.get("whitelistMessage");
         if (message != null && !message.isJsonNull()) {
@@ -313,6 +480,36 @@ public final class HubClient {
                     Lodestone.LOGGER.warn("WTC Lodestone heartbeat failed: {}", error.getMessage());
                     return null;
                 });
+    }
+
+    /** Set once the hub answers the maintenance poll with 404: it's older than the poll, so asking again is pointless. */
+    private static volatile boolean maintenancePollUnsupported = false;
+
+    public static boolean pollsMaintenance() {
+        return !maintenancePollUnsupported;
+    }
+
+    /**
+     * Asks the hub for this server's maintenance (and MOTD) as often as the whitelist is polled, so starting, ending
+     * or cancelling it lands within seconds instead of at the next heartbeat, and a countdown starts on time.
+     */
+    public static void pollMaintenance() {
+        if (LodestoneConfig.dryRun()) return; // the heartbeat already says what a dry run would do; once a minute is enough
+        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + "/api/bridge/maintenance"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer " + LodestoneConfig.token())
+                .GET()
+                .build();
+        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenAccept(response -> {
+                    if (response.statusCode() == 200) {
+                        readMessages(JsonParser.parseString(response.body()).getAsJsonObject());
+                    } else if (response.statusCode() == 404) {
+                        maintenancePollUnsupported = true;
+                        Lodestone.LOGGER.info("This WTC Lodestone hub is older than the maintenance poll; maintenance follows the heartbeat");
+                    }
+                })
+                .exceptionally(error -> null); // the heartbeat reports the hub being unreachable; once a minute is enough
     }
 
     /** Fetches the network whitelist from the hub and mirrors it into this server's whitelist. */

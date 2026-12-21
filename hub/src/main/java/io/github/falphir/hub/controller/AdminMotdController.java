@@ -65,6 +65,23 @@ public class AdminMotdController {
         return motds.makeDefault(id);
     }
 
+    @PutMapping("/{id}/maintenance")
+    @PreAuthorize("hasAuthority('motd.manage')")
+    @Operation(summary = "Make a MOTD the maintenance one",
+            description = "Every server in maintenance shows it instead of its own pick, and goes back once maintenance ends. "
+                    + "Replaces the one before, if any.")
+    public MotdService.MotdView makeMaintenance(@PathVariable long id) {
+        return motds.setMaintenance(id, true);
+    }
+
+    @DeleteMapping("/{id}/maintenance")
+    @PreAuthorize("hasAuthority('motd.manage')")
+    @Operation(summary = "Stop using a MOTD for maintenance",
+            description = "Servers in maintenance then keep the MOTD they show otherwise.")
+    public MotdService.MotdView clearMaintenance(@PathVariable long id) {
+        return motds.setMaintenance(id, false);
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('motd.manage')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
