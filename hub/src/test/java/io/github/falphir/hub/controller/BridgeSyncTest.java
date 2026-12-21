@@ -289,6 +289,22 @@ class BridgeSyncTest {
                 .andExpect(status().isNoContent());
         heartbeat(able).andExpect(jsonPath("$.maintenance").doesNotExist());
         assertThat(serverView(admin, "$.status")).isEqualTo("ONLINE");
+
+        // a planned start: the poll counts it down, and cancelling it clears that
+        String soon = java.time.Instant.now().plusSeconds(120).toString();
+        mvc.perform(put("/api/admin/servers/" + SERVER + "/maintenance").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"startsAt\":\"" + soon + "\"}"))
+                .andExpect(status().isOk());
+        assertThat(serverView(admin, "$.maintenance.own.upcoming")).isEqualTo(true);
+        mvc.perform(get("/api/bridge/maintenance").header("Authorization", able))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maintenance").doesNotExist())
+                .andExpect(jsonPath("$.upcomingMaintenance").value(org.hamcrest.Matchers.containsString("Sync Test")))
+                .andExpect(jsonPath("$.maintenanceStartsInSeconds").value(org.hamcrest.Matchers.greaterThan(100)));
+        mvc.perform(delete("/api/admin/servers/" + SERVER + "/maintenance").header("Authorization", admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/bridge/maintenance").header("Authorization", able))
+                .andExpect(jsonPath("$.upcomingMaintenance").doesNotExist());
     }
 
     private ResultActions hello(String bearer, String body) throws Exception {

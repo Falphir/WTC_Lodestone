@@ -72,7 +72,7 @@ public class BridgeController {
                 r.loaderVersion(), r.capabilities(), r.syncWhitelist(), r.enforceWhitelist(), r.syncBans());
         return new HelloResponse(server.getId(), server.getName(), "Connected to WTC Lodestone",
                 serverService.heartbeatInterval().toSeconds(), whitelistSyncIntervalSeconds, whitelistService.kickMessage(),
-                banService.message(), motds.renderFor(server), maintenance.forMod(server.getId()));
+                banService.message(), motds.renderFor(server), maintenance.forMod(server.getId()).screen());
     }
 
     public record HelloRequest(
@@ -108,11 +108,31 @@ public class BridgeController {
         serverService.recordHeartbeat(authentication.getName(), request.playerCount(), request.maxPlayers(),
                 request.tps(), request.msptAvg(), request.memoryUsedMb(), request.memoryMaxMb(), players);
         return new HeartbeatResponse(whitelistService.kickMessage(), banService.message(), motds.renderFor(authentication.getName()),
-                maintenance.forMod(authentication.getName()));
+                maintenance.forMod(authentication.getName()).screen());
     }
 
     /** Older mods discard the body, so adding to it is safe. {@code motd} null: keep the server's own; {@code maintenance} as in hello. */
     public record HeartbeatResponse(String whitelistMessage, String banMessage, String motd, String maintenance) {}
+
+    @GetMapping("/maintenance")
+    @Operation(summary = "Maintenance and MOTD",
+            description = "Polled by the mod as often as the whitelist, so starting, ending or cancelling maintenance reaches a server "
+                    + "within seconds rather than at its next heartbeat. While maintenance is upcoming, says when it starts and what "
+                    + "players will be told, so the mod can count them down and turn them away on time by itself.")
+    public MaintenanceResponse maintenance(Authentication authentication) {
+        maintenance.heard(authentication.getName());
+        MaintenanceService.ForMod state = maintenance.forMod(authentication.getName());
+        return new MaintenanceResponse(motds.renderFor(authentication.getName()), state.screen(), state.upcoming(),
+                state.startsInSeconds());
+    }
+
+    /**
+     * @param motd                       as in hello
+     * @param maintenance                as in hello
+     * @param upcomingMaintenance        while maintenance is coming, what non-ops will be refused and kicked with; else null
+     * @param maintenanceStartsInSeconds how long until it starts, from now; null when none is coming
+     */
+    public record MaintenanceResponse(String motd, String maintenance, String upcomingMaintenance, Long maintenanceStartsInSeconds) {}
 
     public record HeartbeatRequest(
             @Min(0) int playerCount,

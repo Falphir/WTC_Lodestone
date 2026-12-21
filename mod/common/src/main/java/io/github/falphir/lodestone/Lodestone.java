@@ -23,6 +23,7 @@ public final class Lodestone {
     private static int ticksUntilHeartbeat = HubClient.heartbeatIntervalTicks();
     private static int ticksUntilWhitelistSync = HubClient.whitelistSyncIntervalTicks();
     private static int ticksUntilBanSync = HubClient.whitelistSyncIntervalTicks();
+    private static int ticksUntilMaintenancePoll = HubClient.whitelistSyncIntervalTicks();
 
     private Lodestone() {}
 
@@ -88,7 +89,13 @@ public final class Lodestone {
             ticksUntilBanSync = HubClient.whitelistSyncIntervalTicks();
             HubClient.syncBans(server);
         }
+        // and maintenance as often again, whatever the sync settings: starting or ending it should land in seconds
+        if (HubClient.pollsMaintenance() && --ticksUntilMaintenancePoll <= 0) {
+            ticksUntilMaintenancePoll = HubClient.whitelistSyncIntervalTicks();
+            HubClient.pollMaintenance();
+        }
         HubClient.applyMotd(server);
+        HubClient.countDownMaintenance(server);
         HubClient.applyMaintenance(server);
     }
 }

@@ -83,13 +83,6 @@ export function isReporting(server, offlineAfterSeconds = 180) {
   return !!server.lastSeen && Date.now() - new Date(server.lastSeen).getTime() < offlineAfterSeconds * 1000
 }
 
-/** An ISO instant (now, when left out) as a datetime-local input's value, in the browser's own time zone. */
-export function toLocalInput(iso) {
-  const d = iso ? new Date(iso) : new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 export const formatTps = (tps) => tps.toFixed(1)
 
 /** A tick's budget. Past this, 20 TPS stops being achievable. */

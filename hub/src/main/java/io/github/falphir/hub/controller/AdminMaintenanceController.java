@@ -30,8 +30,9 @@ import jakarta.validation.constraints.Size;
 public class AdminMaintenanceController {
 
     private static final String WHAT_IT_DOES = "Only its ops can join: the mod refuses everyone else with the message, "
-            + "and kicks them if they're on. Its status reads MAINTENANCE, and it shows the maintenance MOTD if one is set. "
-            + "Sent again while on, it changes the message and end time.";
+            + "and kicks them if they're on. Its status reads MAINTENANCE, and the server list shows a maintenance MOTD. "
+            + "With startsAt ahead it's upcoming until then, and servers count their players down to it. "
+            + "Sent again while on, it changes the message and end time; while upcoming, the start time too.";
 
     private final MaintenanceService maintenance;
 
@@ -49,7 +50,7 @@ public class AdminMaintenanceController {
     @DeleteMapping("/servers/{id}/maintenance")
     @PreAuthorize("hasAuthority('servers.power')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "End a server's maintenance", description = "The network's maintenance, if on, still covers it.")
+    @Operation(summary = "End or cancel a server's maintenance", description = "The network's maintenance, if on, still covers it.")
     public void endServer(@PathVariable String id) {
         maintenance.end(id);
     }
@@ -65,19 +66,21 @@ public class AdminMaintenanceController {
     @DeleteMapping("/maintenance")
     @PreAuthorize("hasAuthority('servers.power')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "End the network's maintenance", description = "Servers in maintenance of their own stay in it.")
+    @Operation(summary = "End or cancel the network's maintenance", description = "Servers in maintenance of their own stay in it.")
     public void endNetwork() {
         maintenance.end(null);
     }
 
     private MaintenanceView start(String serverId, MaintenanceRequest request) {
-        MaintenanceRequest r = request != null ? request : new MaintenanceRequest(null, null);
-        return MaintenanceView.of(maintenance.start(serverId, r.message(), r.until()));
+        MaintenanceRequest r = request != null ? request : new MaintenanceRequest(null, null, null);
+        return MaintenanceView.of(maintenance.start(serverId, r.message(), r.until(), r.startsAt()));
     }
 
     public record MaintenanceRequest(
-            @Schema(description = "What refused and kicked players are told, with & color codes; omit for the default")
+            @Schema(description = "Shown to refused and kicked players under the server's name, with & color codes; optional")
             @Size(max = 500) String message,
-            @Schema(description = "When it ends by itself; omit to keep it on until someone ends it. Must be in the future")
-            Instant until) {}
+            @Schema(description = "When it ends by itself; omit to keep it on until someone ends it. Must be after it starts")
+            Instant until,
+            @Schema(description = "When it starts; omit to start now. Until then servers count their players down to it")
+            Instant startsAt) {}
 }

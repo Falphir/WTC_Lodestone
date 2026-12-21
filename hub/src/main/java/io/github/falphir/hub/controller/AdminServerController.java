@@ -107,16 +107,21 @@ public class AdminServerController {
             ServerMaintenanceView maintenance) {}
 
     /**
-     * @param own     its own maintenance, null when it isn't on
-     * @param network whether the network's maintenance covers it as well, as it does every server
+     * @param own     its own maintenance, on or upcoming; null when neither
+     * @param network whether the network's maintenance covers it as well (on now, not just upcoming), as it does every server
      */
     public record ServerMaintenanceView(MaintenanceView own, boolean network) {}
 
-    /** @param until null: until someone ends it. @param message null: the default */
-    public record MaintenanceView(Instant since, Instant until, String message) {
-        /** Null when it isn't on. */
+    /**
+     * @param since    when it started, or with {@code upcoming} when it starts
+     * @param until    null: until someone ends it
+     * @param message  null: none beyond the server's name and when it's back
+     * @param upcoming it starts at {@code since}, still ahead; servers count their players down to it
+     */
+    public record MaintenanceView(Instant since, Instant until, String message, boolean upcoming) {
+        /** Null when it's neither on nor upcoming. */
         public static MaintenanceView of(Maintenance m) {
-            return m.isActive() ? new MaintenanceView(m.getSince(), m.getUntil(), m.getMessage()) : null;
+            return m.isActive() || m.isUpcoming() ? new MaintenanceView(m.getSince(), m.getUntil(), m.getMessage(), m.isUpcoming()) : null;
         }
     }
 

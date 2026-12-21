@@ -6,8 +6,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 /**
- * A server's own maintenance, or the network's. On while {@code since} is set and {@code until} is null or
- * still ahead: worked out on every read, so an end time switches it off with no job to run.
+ * A server's own maintenance, or the network's. On from {@code since} until {@code until}, if set. {@code since}
+ * may still be ahead: it's upcoming then, and the mod counts players down to it. Worked out on every read, so
+ * neither a start nor an end time needs a job to run.
  */
 @Embeddable
 public class Maintenance {
@@ -18,19 +19,34 @@ public class Maintenance {
     @Column(name = "maintenance_until")
     private Instant until;
 
-    /** What refused and kicked players are told; null means the default. */
+    /** What refused and kicked players are told, under the server's name; null: nothing more. */
     @Column(name = "maintenance_message", length = 500)
     private String message;
 
     public boolean isActive() {
-        return since != null && (until == null || until.isAfter(Instant.now()));
+        Instant now = Instant.now();
+        return since != null && !since.isAfter(now) && (until == null || until.isAfter(now));
     }
 
-    /** Starting it again while it's on keeps when it began and changes the rest. */
-    public void start(String message, Instant until) {
-        if (!isActive()) this.since = Instant.now();
+    /** Set to start at a time still ahead. */
+    public boolean isUpcoming() {
+        return since != null && since.isAfter(Instant.now());
+    }
+
+    /**
+     * Starts it at {@code startsAt}, or now when that's null. Starting it again while it's on keeps when it began
+     * and changes the rest; while it's upcoming, the new start time replaces the old.
+     */
+    public void start(String message, Instant until, Instant startsAt) {
+        if (!isActive()) this.since = startsAt != null ? startsAt : Instant.now();
         this.message = message;
         this.until = until;
+    }
+
+    /** Moves a coming start, and its end with it, later by {@code by}, so it lasts as long as planned. */
+    public void delay(java.time.Duration by) {
+        since = since.plus(by);
+        if (until != null) until = until.plus(by);
     }
 
     public void end() {

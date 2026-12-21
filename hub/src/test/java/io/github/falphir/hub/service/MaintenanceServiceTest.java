@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import io.github.falphir.hub.entity.GameServer;
+import io.github.falphir.hub.entity.Maintenance;
 import io.github.falphir.hub.repository.GameServerRepository;
 import io.github.falphir.hub.service.ServerService.ServerStatus;
 import jakarta.persistence.EntityManager;
@@ -128,6 +129,54 @@ class MaintenanceServiceTest {
         assertThat(MaintenanceService.backIn(Instant.now().plus(Duration.ofMinutes(50)), true)).isEqualTo("~1 h");
         assertThat(MaintenanceService.backIn(Instant.now().plus(Duration.ofMinutes(170)), false)).isEqualTo("about 3 hours");
         assertThat(MaintenanceService.backIn(Instant.now().plus(Duration.ofDays(3)), true)).isEqualTo("~3 days");
+    }
+
+    @Test
+    void aPlannedStartIsUpcomingUntilThenAndCanBeCancelled() {
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE servers SET capabilities = 'maintenance' WHERE id = 'mnt-a'").executeUpdate();
+        entityManager.clear();
+        maintenance.start("mnt-a", "Moving", Instant.now().plus(Duration.ofHours(1)), Instant.now().plus(Duration.ofMinutes(5)));
+
+        assertThat(maintenance.isOn(server("mnt-a"))).isFalse();
+        assertThat(status("mnt-a")).isEqualTo(ServerStatus.NEVER);
+        MaintenanceService.ForMod mod = maintenance.forMod("mnt-a");
+        assertThat(mod.screen()).isNull();
+        assertThat(mod.upcoming()).contains("§fMoving");
+        assertThat(mod.startsInSeconds()).isBetween(290L, 300L);
+        assertThat(maintenance.forMod("mnt-b")).isEqualTo(MaintenanceService.ForMod.NONE); // no capability
+
+        maintenance.end("mnt-a");
+        assertThat(maintenance.upcomingFor(server("mnt-a"))).isNull();
+        assertThat(maintenance.forMod("mnt-a").upcoming()).isNull();
+    }
+
+    @Test
+    void theCountdownStartsWhenTheServerHearsOfIt() throws InterruptedException {
+        Instant start = Instant.now().plus(Duration.ofMinutes(1));
+        Maintenance planned = maintenance.start("mnt-a", null, start.plus(Duration.ofHours(1)), start);
+        Thread.sleep(50); // the poll's delay
+
+        maintenance.heard("mnt-a");
+        Duration moved = Duration.between(start, planned.getSince());
+        assertThat(moved).isGreaterThanOrEqualTo(Duration.ofMillis(50));
+        assertThat(planned.getUntil()).isEqualTo(start.plus(Duration.ofHours(1)).plus(moved)); // lasts as long
+
+        maintenance.heard("mnt-a"); // only the first hearing moves it
+        assertThat(Duration.between(start, planned.getSince())).isEqualTo(moved);
+    }
+
+    @Test
+    void aPlannedStartMustComeBeforeTheEnd() {
+        Instant start = Instant.now().plus(Duration.ofMinutes(30));
+        assertThatThrownBy(() -> maintenance.start("mnt-a", null, start.minusSeconds(60), start))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void aStartInThePastIsNow() {
+        maintenance.start("mnt-a", null, null, Instant.now().minusSeconds(30));
+        assertThat(maintenance.isOn(server("mnt-a"))).isTrue();
     }
 
     private GameServer server(String id) {
